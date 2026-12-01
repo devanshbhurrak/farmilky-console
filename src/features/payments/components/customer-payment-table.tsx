@@ -1,11 +1,14 @@
+import { BookOpen, IndianRupee, SlidersHorizontal } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatCurrency, getId } from '@/lib/utils';
+import type { Customer } from '@/types/customer';
 import type { BalanceSummary } from '@/types/transaction';
 
-function balanceOf(row: BalanceSummary): number {
-  const raw = row.accountBalance ?? row.balance ?? 0;
+function balanceOf(row: BalanceSummary | Customer): number {
+  const raw = (row as BalanceSummary).accountBalance ?? (row as BalanceSummary).balance ?? 0;
   return typeof raw === 'number' ? raw : Number(raw ?? 0);
 }
 
@@ -15,7 +18,7 @@ export function CustomerBalanceCard({
   onAdjust,
   onHistory,
 }: {
-  row: BalanceSummary;
+  row: BalanceSummary | Customer;
   onCollect: () => void;
   onAdjust: () => void;
   onHistory: () => void;
@@ -23,37 +26,52 @@ export function CustomerBalanceCard({
   const balance = balanceOf(row);
   const name = typeof row.name === 'string' ? row.name : 'Customer';
   const phone = typeof row.phone === 'string' ? row.phone : '';
-  const totalSpent = typeof row.totalSpent === 'number' ? row.totalSpent : Number(row.totalSpent ?? 0);
 
   return (
-    <Card key={getId(row)}>
-      <CardContent className="flex flex-col gap-3 p-4">
-        <div className="flex items-center gap-3">
-          <Avatar name={name} />
+    <Card key={getId(row)} className="border-slate-200/80 shadow-xs">
+      <CardContent className="flex flex-col gap-2.5 p-3">
+        <div className="flex items-center gap-2.5">
+          <Avatar name={name} className="h-9 w-9 text-xs" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-slate-900">{name}</p>
-            {phone ? <p className="text-xs text-slate-500">{phone}</p> : null}
+            {phone ? <p className="truncate text-xs text-slate-500">{phone}</p> : null}
           </div>
-          <div className="text-right">
-            <p className={`text-base font-semibold ${balance > 0 ? 'text-red-600' : balance < 0 ? 'text-emerald-600' : 'text-slate-500'}`}>
-              {formatCurrency(balance)}
-            </p>
-            <p className="text-[11px] text-slate-500">{balance > 0 ? 'Due' : balance < 0 ? 'Advance' : 'Settled'}</p>
+          <div className="shrink-0 text-right">
+            {balance > 0 ? (
+              <Badge variant="warning" className="tabular-nums">
+                Due {formatCurrency(balance)}
+              </Badge>
+            ) : balance < 0 ? (
+              <Badge variant="success" className="tabular-nums">
+                Adv {formatCurrency(Math.abs(balance))}
+              </Badge>
+            ) : (
+              <Badge variant="secondary">Settled</Badge>
+            )}
           </div>
         </div>
-        <div className="flex items-center justify-between text-xs text-slate-500">
-          <span>Total spent</span>
-          <span className="font-medium text-slate-700">{formatCurrency(Number.isNaN(totalSpent) ? 0 : totalSpent)}</span>
-        </div>
-        <div className="flex gap-2">
-          <Button size="sm" className="min-h-11 flex-1" onClick={onCollect}>
+        <div className="grid grid-cols-3 gap-2 pt-0.5">
+          <Button size="sm" className="h-9 gap-1.5 rounded-lg text-xs font-medium" onClick={onCollect}>
+            <IndianRupee className="h-3.5 w-3.5" />
             Collect
           </Button>
-          <Button size="sm" variant="outline" className="min-h-11 flex-1" onClick={onAdjust}>
-            Adjust
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-9 gap-1.5 rounded-lg text-xs font-medium"
+            onClick={onHistory}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            Passbook
           </Button>
-          <Button size="sm" variant="ghost" className="min-h-11 flex-1" onClick={onHistory}>
-            History
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-9 gap-1.5 rounded-lg text-xs font-medium"
+            onClick={onAdjust}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Adjust
           </Button>
         </div>
       </CardContent>

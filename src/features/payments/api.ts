@@ -68,9 +68,43 @@ export interface SupplierPaymentListParams extends ListParams {
   to?: string;
 }
 
+export interface BalanceSummaryData {
+  totalCustomers: number;
+  debtorCount: number;
+  creditorCount: number;
+  settledCount: number;
+  totalDebt: number;
+  totalAdvances: number;
+  netBalance: number;
+}
+
+export interface SupplierOutstandingItem {
+  supplierId: string;
+  supplierName: string;
+  phone?: string;
+  totalCollected: number;
+  totalPaid: number;
+  outstanding: number;
+}
+
+export interface UpdateTransactionInput {
+  amount?: number;
+  date?: string;
+  notes?: string;
+  description?: string;
+}
+
 export const paymentsApi = {
+  balanceSummary: (params?: { search?: string }) =>
+    api.get<{ success: boolean; data: BalanceSummaryData }>('/api/users/admin/balance-summary', {
+      search: params?.search || undefined,
+    }),
+
   recordPayment: (data: RecordPaymentInput) =>
     api.post<{ success: boolean; data: Payment }>('/api/payments/admin/record', data),
+
+  reconcilePayment: (id: string) =>
+    api.patch<{ success: boolean; data: unknown }>(`/api/payments/${id}/reconcile`),
 
   /** Customer balance adjustment. Backend symmetry with supplier adjustments. */
   recordAdjustment: (data: RecordAdjustmentInput) =>
@@ -99,6 +133,30 @@ export const paymentsApi = {
   passbook: (userId: string, params?: PassbookParams) =>
     api.get<{ success: boolean; data: unknown }>(
       `/api/payments/${userId}`,
+      params as Record<string, string | number | boolean | null | undefined>,
+    ),
+
+  customerLedger: (userId: string, params?: { month?: string }) =>
+    api.get<{ success: boolean; data: unknown }>(
+      `/api/payments/${userId}/ledger`,
+      params as Record<string, string | number | boolean | null | undefined>,
+    ),
+
+  updateTransaction: (id: string, data: UpdateTransactionInput) =>
+    api.put<{ success: boolean; data: unknown }>(`/api/transactions/${id}`, data),
+
+  voidTransaction: (id: string) =>
+    api.post<{ success: boolean; data: unknown }>(`/api/transactions/${id}/void`),
+
+  deleteTransaction: (id: string) =>
+    api.delete<{ success: boolean }>(`/api/transactions/${id}`),
+
+  supplierOutstanding: () =>
+    api.get<{ success: boolean; data: SupplierOutstandingItem[] }>('/api/supplier-payments/outstanding'),
+
+  supplierHistory: (supplierId: string, params?: PassbookParams) =>
+    api.get<{ success: boolean; data: unknown }>(
+      `/api/supplier-payments/${supplierId}`,
       params as Record<string, string | number | boolean | null | undefined>,
     ),
 

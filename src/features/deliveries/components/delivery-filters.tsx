@@ -60,28 +60,6 @@ export function DeliveryFilters({
           {slot === 'all' ? 'All sessions' : slot === 'morning' ? 'Morning' : 'Evening'}
         </Button>
       </div>
-
-      <div className="flex gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-hide sm:flex-wrap sm:justify-end">
-        <Button
-          variant={status === '' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => onChange({ ...filters, status: '' })}
-          className="h-7 sm:h-8 px-2 sm:px-2.5 text-[10px] sm:text-xs whitespace-nowrap"
-        >
-          All status
-        </Button>
-        {['pending', 'delivered', 'partial', 'failed', 'skipped'].map((s) => (
-          <Button
-            key={s}
-            variant={status === s ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => onChange({ ...filters, status: s })}
-            className="h-7 sm:h-8 px-2 sm:px-2.5 text-[10px] sm:text-xs whitespace-nowrap"
-          >
-            {s.charAt(0).toUpperCase() + s.slice(1)}
-          </Button>
-        ))}
-      </div>
     </div>
   );
 }

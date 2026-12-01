@@ -8,13 +8,16 @@ import type { Supplier } from '@/types/supplier';
 import { toLedgerEntry } from '@/features/customers/api';
 import {
   paymentsApi,
+  type BalanceSummaryData,
   type CustomerBalanceParams,
   type RecordAdjustmentInput,
   type RecordPaymentInput,
   type RecordSupplierAdjustmentInput,
   type RecordSupplierPaymentInput,
+  type SupplierOutstandingItem,
   type SupplierPaymentListParams,
   type UpdatePaymentInput,
+  type UpdateTransactionInput,
 } from './api';
 
 export interface PassbookData {
@@ -119,6 +122,8 @@ export function usePassbook(userId: string, enabled = true) {
   });
 }
 
+
+
 export function useSupplierPayments(params: SupplierPaymentListParams) {
   return useQuery({
     queryKey: queryKeys.payments.supplier(params as Record<string, unknown>),
@@ -129,6 +134,8 @@ export function useSupplierPayments(params: SupplierPaymentListParams) {
     placeholderData: keepPreviousData,
   });
 }
+
+
 
 export function useRecordSupplierPayment() {
   const queryClient = useQueryClient();
@@ -164,6 +171,8 @@ export function useSupplierCollectionTotal(supplierId: string, from: string, to:
   });
 }
 
+
+
 export function useCustomersWithBalance(params: CustomerBalanceParams) {
   return useQuery({
     queryKey: queryKeys.payments.list({ scope: 'customers-balance', ...(params as Record<string, unknown>) }),
@@ -174,6 +183,8 @@ export function useCustomersWithBalance(params: CustomerBalanceParams) {
     placeholderData: keepPreviousData,
   });
 }
+
+
 
 export function useSuppliersLite() {
   return useQuery({
@@ -187,6 +198,93 @@ export function useSuppliersLite() {
       }
       return normalizeList<Supplier>(res, ['suppliers']).items;
     },
+    placeholderData: keepPreviousData,
+  });
+}
+
+
+
+
+export function useBalanceSummary(search?: string) {
+  return useQuery({
+    queryKey: queryKeys.payments.balanceSummary(search),
+    queryFn: async (): Promise<BalanceSummaryData> => {
+      const res = await paymentsApi.balanceSummary({ search });
+      return unwrapData<BalanceSummaryData>(res);
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useReconcilePayment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => paymentsApi.reconcilePayment(id),
+    onSuccess: () => {
+      invalidatePaymentCaches(queryClient);
+      toast.success('Payment reconciled');
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+}
+
+export function useCustomerLedger(userId: string, month?: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.payments.ledger(userId, month),
+    queryFn: async (): Promise<PassbookData> => {
+      const res = await paymentsApi.customerLedger(userId, month ? { month } : undefined);
+      return toPassbookData(res);
+    },
+    enabled: Boolean(userId) && enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useUpdateTransaction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateTransactionInput }) =>
+      paymentsApi.updateTransaction(id, data),
+    onSuccess: () => {
+      invalidatePaymentCaches(queryClient);
+      toast.success('Transaction updated');
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+}
+
+export function useVoidTransaction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => paymentsApi.voidTransaction(id),
+    onSuccess: () => {
+      invalidatePaymentCaches(queryClient);
+      toast.success('Transaction voided');
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+}
+
+export function useSupplierOutstanding() {
+  return useQuery({
+    queryKey: queryKeys.payments.supplierOutstanding(),
+    queryFn: async (): Promise<SupplierOutstandingItem[]> => {
+      const res = await paymentsApi.supplierOutstanding();
+      const data = unwrapData<SupplierOutstandingItem[]>(res);
+      return Array.isArray(data) ? data : [];
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSupplierHistory(supplierId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.payments.supplierHistory(supplierId),
+    queryFn: async () => {
+      const res = await paymentsApi.supplierHistory(supplierId);
+      return normalizeList<SupplierPayment>(res, ['payments', 'history']);
+    },
+    enabled: Boolean(supplierId) && enabled,
     placeholderData: keepPreviousData,
   });
 }

@@ -8,7 +8,7 @@ import type { DeliveryBoardEntry } from '@/types/delivery';
 import { deliveriesApi } from './api';
 import type { DeliveryBoardParams, RecordDeliveryOutcomeRequest } from './api';
 import type { DeliveryOutcomeInput, ExtraProductsInput } from './schemas';
-import type { DeliverySessionState, UnconfirmedDelivery } from '@/types/delivery';
+import type { DeliverySessionState } from '@/types/delivery';
 
 export interface DeliveryBoardData {
   entries: DeliveryBoardEntry[];
@@ -239,38 +239,6 @@ export function useDelivery(id: string | null) {
       return (res as unknown as { data: { delivery: unknown; items: unknown[] } }).data;
     },
     enabled: !!id,
-  });
-}
-
-/** List pending prior-day deliveries for bulk confirmation. */
-export function useUnconfirmedDeliveries(params: { days?: number; slot?: 'morning' | 'evening' }) {
-  return useQuery({
-    queryKey: queryKeys.deliveries.unconfirmed(params.days ?? 7, params.slot ?? 'all'),
-    queryFn: async () => {
-      const res = await deliveriesApi.unconfirmed({ days: params.days, slot: params.slot });
-      return (res as unknown as { data: { fromDate: string; toDate: string; days: number; total: number; items: UnconfirmedDelivery[] } }).data;
-    },
-  });
-}
-
-/** Bulk-confirm pending prior-day deliveries (legacy bulkConfirmDay equivalent). */
-export function useConfirmUnconfirmed() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (params: { days?: number; slot?: 'morning' | 'evening' }) => {
-      const res = await deliveriesApi.confirmUnconfirmed(params);
-      return (res as unknown as { data: { fromDate: string; toDate: string; days: number; total: number; confirmed: number; failed: number; failures: unknown[] } }).data;
-    },
-    onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ['subscriptions', 'delivery-board'] });
-      queryClient.invalidateQueries({ queryKey: queryKeys.deliveries.all() });
-      if (result.failed > 0) {
-        toast.warning(`Confirmed ${result.confirmed} / ${result.total}; ${result.failed} failed`);
-      } else {
-        toast.success(`Confirmed ${result.confirmed} delivery${result.confirmed !== 1 ? 's' : ''}`);
-      }
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
   });
 }
 

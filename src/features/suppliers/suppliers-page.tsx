@@ -9,7 +9,6 @@ import { SearchInput } from '@/components/data/search-input';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
@@ -35,8 +34,8 @@ export function SupplierCard({
   const hasRate = supplier.defaultRatePerLiter !== undefined && supplier.defaultRatePerLiter !== null;
 
   return (
-    <Card
-      className="cursor-pointer rounded-xl border border-slate-200/90 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-300 hover:bg-slate-50/40 active:bg-slate-50"
+    <div
+      className="cursor-pointer rounded-lg transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none active:scale-[0.99]"
       onClick={() => onClick?.(supplier)}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -82,7 +81,7 @@ export function SupplierCard({
         </div>
         <span className="shrink-0 text-[10px] font-medium text-slate-400">View details <span aria-hidden>›</span></span>
       </div>
-    </Card>
+    </div>
   );
 }
 export default function SuppliersPage() {

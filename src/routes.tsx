@@ -21,7 +21,6 @@ const PaymentsPage = lazy(() => import('@/features/payments/payments-page'));
 const ExpensesPage = lazy(() => import('@/features/expenses/expenses-page'));
 const InvoicesPage = lazy(() => import('@/features/invoices/invoices-page'));
 const InvoiceDetailPage = lazy(() => import('@/features/invoices/invoice-detail-page'));
-const BalancesPage = lazy(() => import('@/features/balances/balances-page'));
 const AreasPage = lazy(() => import('@/features/areas/areas-page'));
 const AreaCustomersPage = lazy(() => import('@/features/areas/area-customers-page'));
 const AgentsPage = lazy(() => import('@/features/agents/agents-page'));
@@ -61,7 +60,7 @@ export function AppRoutes() {
               <Route path="expenses" element={<ExpensesPage />} />
               <Route path="invoices" element={<InvoicesPage />} />
               <Route path="invoices/:id" element={<InvoiceDetailPage />} />
-              <Route path="balances" element={<BalancesPage />} />
+              <Route path="balances" element={<Navigate to="/payments?balance=due" replace />} />
               <Route path="areas" element={<AreasPage />} />
               <Route path="areas/:id/customers" element={<AreaCustomersPage />} />
               <Route path="agents" element={<AgentsPage />} />

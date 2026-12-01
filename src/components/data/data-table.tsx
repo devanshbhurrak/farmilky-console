@@ -113,9 +113,9 @@ export function DataTable<T>({
     <div className={cn('flex flex-1 flex-col', className)}>
       {/* Mobile cards */}
       {renderCard && (
-        <div className="flex flex-col gap-3 md:hidden">
+        <div className="flex flex-col gap-2.5 md:hidden">
           {data.map((item, i) => (
-            <Card key={keyExtractor(item, i)} className="p-4">
+            <Card key={keyExtractor(item, i)} className="p-3">
               {renderCard(item)}
             </Card>
           ))}

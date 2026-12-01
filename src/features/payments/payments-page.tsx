@@ -1,32 +1,16 @@
-
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  Wallet,
-  Plus,
-  History,
-  Users,
-  Truck,
-  Pencil,
-  X,
-  ArrowDownLeft,
-  ArrowUpRight,
-} from 'lucide-react';
+import { Users, Truck } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 
-import { useRegisterHeaderAction } from '@/components/layout/header-action-context';
+
 import { DataTable, type Column } from '@/components/data/data-table';
-import {
-  FilterButton,
-  FilterDrawer,
-  useFilterDrawer,
-} from '@/components/data/filter-drawer';
+import { Pagination } from '@/components/data/pagination';
 import { SearchInput } from '@/components/data/search-input';
 import { StatusBadge } from '@/components/data/status-badge';
-
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,19 +26,7 @@ import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FormField } from '@/components/form/form-field';
 
 import { useDebounce } from '@/hooks/use-debounce';
@@ -64,7 +36,6 @@ import {
   getErrorMessage,
   getId,
   getName,
-  shortId,
   todayLocal,
 } from '@/lib/utils';
 
@@ -72,21 +43,33 @@ import type { Customer, LedgerEntry } from '@/types/customer';
 import type { SupplierPayment } from '@/types/payment';
 
 import {
+  useBalanceSummary,
   useCustomersWithBalance,
   useDeletePayment,
-  usePassbook,
   useRecordCustomerAdjustment,
+  useSupplierOutstanding,
   useSupplierPayments,
   useUpdatePayment,
+  useVoidTransaction,
 } from './hooks';
 
 import { adjustSchema, type AdjustInput } from './schemas';
+import { BalanceKpiStrip } from './components/balance-kpi-strip';
 import { CustomerPaymentForm } from './components/customer-payment-form';
 import { CustomerBalanceCard } from './components/customer-payment-table';
 import { SupplierPaymentForm } from './components/supplier-payment-form';
-import { SupplierPaymentCard } from './components/supplier-payment-table';
+import { SupplierOutstandingCard, SupplierPaymentCard } from './components/supplier-payment-table';
+import { PassbookDrawer } from './components/passbook-drawer';
+import { SupplierHistoryDrawer } from './components/supplier-history-drawer';
 
 type BalanceFilter = 'all' | 'due' | 'advance' | 'zero';
+
+const FILTER_CHIPS: { value: BalanceFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'due', label: 'Due' },
+  { value: 'advance', label: 'Advance' },
+  { value: 'zero', label: 'Settled' },
+];
 
 function getBalance(customer: Customer): number {
   const value = Number(customer.accountBalance ?? 0);
@@ -94,9 +77,7 @@ function getBalance(customer: Customer): number {
 }
 
 function normalizeBalance(value: string | null): BalanceFilter {
-  return value === 'due' || value === 'advance' || value === 'zero'
-    ? value
-    : 'all';
+  return value === 'due' || value === 'advance' || value === 'zero' ? value : 'all';
 }
 
 function normalizePage(value: string | null): number {
@@ -104,124 +85,71 @@ function normalizePage(value: string | null): number {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
 }
 
-/* -------------------------------------------------------
-   BALANCE DISPLAY
-------------------------------------------------------- */
-
 function CustomerBalanceBadge({ balance }: { balance: number }) {
   if (balance > 0) {
     return (
-      <Badge variant="warning" className="whitespace-nowrap">
+      <Badge variant="warning" className="whitespace-nowrap tabular-nums">
         Due {formatCurrency(balance)}
       </Badge>
     );
   }
-
   if (balance < 0) {
     return (
-      <Badge variant="success" className="whitespace-nowrap">
+      <Badge variant="success" className="whitespace-nowrap tabular-nums">
         Advance {formatCurrency(Math.abs(balance))}
       </Badge>
     );
   }
-
-  return (
-    <Badge variant="secondary" className="whitespace-nowrap">
-      Settled
-    </Badge>
-  );
+  return <Badge variant="secondary">Settled</Badge>;
 }
 
-/* -------------------------------------------------------
-   ADJUST CUSTOMER BALANCE
-------------------------------------------------------- */
-
-function AdjustCustomerForm({
-  customer,
-  onSuccess,
-}: {
-  customer: Customer;
-  onSuccess: () => void;
-}) {
+function AdjustCustomerForm({ customer, onSuccess }: { customer: Customer; onSuccess: () => void }) {
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<AdjustInput>({
-    resolver: zodResolver(adjustSchema) as unknown as Resolver<AdjustInput>,
-    defaultValues: {
-      userId: getId(customer),
-      type: 'credit_adjustment',
-      amount: 0,
-      date: todayLocal(),
-      notes: '',
-    },
+    resolver: zodResolver(adjustSchema) as Resolver<AdjustInput>,
+    defaultValues: { type: 'credit_adjustment', amount: 0, date: todayLocal(), notes: '' },
   });
-
   const recordAdjustment = useRecordCustomerAdjustment();
 
-  const onSubmit = (values: AdjustInput) => {
-    recordAdjustment.mutate(
-      {
-        userId: getId(customer),
-        type: values.type,
-        amount: Number(values.amount),
-        date: values.date,
-        notes: values.notes || undefined,
-      },
-      {
-        onSuccess,
-        onError: (error) => toast.error(getErrorMessage(error)),
-      },
-    );
-  };
-
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-3.5">
+    <form
+      onSubmit={handleSubmit((values) =>
+        recordAdjustment.mutate(
+          {
+            userId: getId(customer),
+            type: values.type,
+            amount: values.amount,
+            date: values.date,
+            notes: values.notes || undefined,
+          },
+          {
+            onSuccess: () => onSuccess(),
+            onError: (err) => toast.error(getErrorMessage(err)),
+          },
+        ),
+      )}
+      className="flex flex-col gap-3"
+    >
       <FormField label="Adjustment type" required error={errors.type?.message}>
         <Select {...register('type')} className="min-h-10">
-          <option value="credit_adjustment">
-            Credit adjustment (reduces due)
-          </option>
-          <option value="debit_adjustment">
-            Debit adjustment (increases due)
-          </option>
+          <option value="credit_adjustment">Credit adjustment (reduces due)</option>
+          <option value="debit_adjustment">Debit adjustment (increases due)</option>
         </Select>
       </FormField>
-
       <FormField label="Amount" required error={errors.amount?.message}>
-        <Input
-          type="number"
-          min="0"
-          step="0.01"
-          placeholder="0.00"
-          {...register('amount')}
-          className="min-h-10"
-        />
+        <Input type="number" min={0} step="0.01" {...register('amount', { valueAsNumber: true })} className="min-h-10" />
       </FormField>
-
       <FormField label="Date" required error={errors.date?.message}>
-        <Input
-          type="date"
-          {...register('date')}
-          className="min-h-10"
-        />
+        <Input type="date" {...register('date')} className="min-h-10" />
       </FormField>
-
       <FormField label="Notes" error={errors.notes?.message}>
-        <Textarea
-          rows={3}
-          placeholder="Reason for this adjustment..."
-          {...register('notes')}
-        />
+        <Textarea placeholder="Reason for adjustment" {...register('notes')} />
       </FormField>
-
       <DialogFooter>
-        <Button
-          type="submit"
-          loading={isSubmitting || recordAdjustment.isPending}
-          className="min-h-10 w-full sm:w-auto"
-        >
+        <Button type="submit" loading={isSubmitting || recordAdjustment.isPending} className="min-h-10">
           Save adjustment
         </Button>
       </DialogFooter>
@@ -229,11 +157,7 @@ function AdjustCustomerForm({
   );
 }
 
-/* -------------------------------------------------------
-   EDIT PASSBOOK ENTRY
-------------------------------------------------------- */
-
-function EditPassbookEntryForm({
+function EditPaymentForm({
   entry,
   onSuccess,
 }: {
@@ -244,825 +168,434 @@ function EditPassbookEntryForm({
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<{
-    amount: number;
-    date: string;
-    notes: string;
-  }>({
+  } = useForm<{ amount: number; date: string; notes: string }>({
     defaultValues: {
       amount: Number(entry.amount ?? 0),
-      date: String(entry.date ?? '').slice(0, 10),
-      notes: entry.notes ?? '',
+      date: entry.date ? String(entry.date).slice(0, 10) : todayLocal(),
+      notes: entry.description ?? '',
     },
   });
-
   const updatePayment = useUpdatePayment();
 
-  // The payments API is keyed by transaction id; `referenceId` may point at
-  // the delivery/order that produced the entry instead.
-  const refId = String(entry.id ?? '');
-
-  const onSubmit = (values: {
-    amount: number;
-    date: string;
-    notes: string;
-  }) => {
-    if (!refId) {
-      toast.error('Missing payment reference');
-      return;
-    }
-
-    updatePayment.mutate(
-      {
-        refId,
-        data: {
-          amount: Number(values.amount),
-          date: values.date,
-          notes: values.notes || undefined,
-        },
-      },
-      {
-        onSuccess,
-        onError: (error) => toast.error(getErrorMessage(error)),
-      },
-    );
-  };
-
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-3.5">
+    <form
+      onSubmit={handleSubmit((values) =>
+        updatePayment.mutate(
+          {
+            refId: getId(entry),
+            data: {
+              amount: Number(values.amount),
+              date: values.date,
+              notes: values.notes || undefined,
+            },
+          },
+          {
+            onSuccess: () => onSuccess(),
+            onError: (err) => toast.error(getErrorMessage(err)),
+          },
+        ),
+      )}
+      className="flex flex-col gap-3"
+    >
       <FormField label="Amount" required error={errors.amount?.message}>
-        <Input
-          type="number"
-          min="0.01"
-          step="0.01"
-          {...register('amount', {
-            valueAsNumber: true,
-            required: 'Amount is required',
-            min: { value: 0.01, message: 'Enter an amount greater than zero' },
-          })}
-          className="min-h-10"
-        />
+        <Input type="number" min={0.01} step="0.01" {...register('amount', { valueAsNumber: true })} className="min-h-10" />
       </FormField>
-
       <FormField label="Date" required error={errors.date?.message}>
-        <Input
-          type="date"
-          {...register('date', { required: 'Date is required' })}
-          className="min-h-10"
-        />
+        <Input type="date" {...register('date')} className="min-h-10" />
       </FormField>
-
       <FormField label="Notes" error={errors.notes?.message}>
-        <Textarea
-          rows={3}
-          {...register('notes')}
-          placeholder="Add a note..."
-        />
+        <Textarea {...register('notes')} />
       </FormField>
-
       <DialogFooter>
-        <Button
-          type="submit"
-          loading={isSubmitting || updatePayment.isPending}
-          className="min-h-10 w-full sm:w-auto"
-        >
-          Save changes
+        <Button type="submit" loading={isSubmitting || updatePayment.isPending} className="min-h-10">
+          Update
         </Button>
       </DialogFooter>
     </form>
   );
 }
 
-/* -------------------------------------------------------
-   MAIN PAGE
-------------------------------------------------------- */
-
 export default function PaymentsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-
-  const tab = searchParams.get('tab') === 'supplier' ? 'supplier' : 'customer';
-  const search = searchParams.get('search') ?? '';
+  const activeTab = searchParams.get('tab') === 'suppliers' ? 'suppliers' : 'customers';
   const balanceFilter = normalizeBalance(searchParams.get('balance'));
   const page = normalizePage(searchParams.get('page'));
+  const [search, setSearch] = useState(searchParams.get('search') ?? '');
+  const debouncedSearch = useDebounce(search, 250);
 
-  const debouncedSearch = useDebounce(search, 350);
-
-  // Preserve URL filters and reset pagination when necessary.
-  const setParam = (key: string, value: string) => {
-    const next = new URLSearchParams(searchParams);
-
-    const shouldDelete =
-      !value ||
-      value === 'all' ||
-      (key === 'page' && value === '1') ||
-      (key === 'tab' && value === 'customer');
-
-    if (shouldDelete) next.delete(key);
-    else next.set(key, value);
-
-    if (key !== 'page') next.delete('page');
-
-    setSearchParams(next, { replace: true });
-  };
-
-  const filters = useFilterDrawer({
-    balance: balanceFilter,
-  });
-
-  // Payment actions
   const [collectCustomer, setCollectCustomer] = useState<Customer | null>(null);
   const [adjustCustomer, setAdjustCustomer] = useState<Customer | null>(null);
-  const [historyCustomer, setHistoryCustomer] = useState<Customer | null>(null);
+  const [passbookCustomer, setPassbookCustomer] = useState<Customer | null>(null);
+  const [recordSupplierOpen, setRecordSupplierOpen] = useState(false);
+  const [selectedSupplierPay, setSelectedSupplierPay] = useState<{ id: string; amount: number } | null>(null);
+  const [supplierHistory, setSupplierHistory] = useState<{ id: string; name: string } | null>(null);
+
   const [editingEntry, setEditingEntry] = useState<LedgerEntry | null>(null);
   const [deletingEntry, setDeletingEntry] = useState<LedgerEntry | null>(null);
-  const [recordSupplierOpen, setRecordSupplierOpen] = useState(false);
+  const [voidingEntry, setVoidingEntry] = useState<LedgerEntry | null>(null);
 
-  // Queries
+  const summary = useBalanceSummary(debouncedSearch || undefined);
   const customersQuery = useCustomersWithBalance({
-    search: tab === 'customer' ? debouncedSearch || undefined : undefined,
     page,
     limit: 20,
+    search: debouncedSearch || undefined,
+    ...(balanceFilter !== 'all' ? { balance: balanceFilter } : {}),
   });
-
-  const suppliersQuery = useSupplierPayments({
-    search: tab === 'supplier' ? debouncedSearch || undefined : undefined,
-    page,
-    limit: 20,
-  });
-
-  const historyQuery = usePassbook(
-    historyCustomer ? getId(historyCustomer) : '',
-    Boolean(historyCustomer),
-  );
+  const supplierOutstandingQuery = useSupplierOutstanding();
+  const supplierPaymentsQuery = useSupplierPayments({ page: 1, limit: 20 });
 
   const deletePayment = useDeletePayment();
+  const voidTransaction = useVoidTransaction();
 
-  const customers = useMemo(
-    () => customersQuery.data?.items ?? [],
-    [customersQuery.data],
-  );
+  const totalSupplierPayables = useMemo(() => {
+    const items = supplierOutstandingQuery.data ?? [];
+    return items.reduce((sum, item) => sum + Number(item.outstanding ?? 0), 0);
+  }, [supplierOutstandingQuery.data]);
 
-  // NOTE: Existing API only exposes the current page here.
-  const filteredCustomers = useMemo(() => {
-    if (balanceFilter === 'all') return customers;
-
-    return customers.filter((customer) => {
-      const balance = getBalance(customer);
-
-      if (balanceFilter === 'due') return balance > 0;
-      if (balanceFilter === 'advance') return balance < 0;
-
-      return balance === 0;
-    });
-  }, [customers, balanceFilter]);
-
-  const supplierPayments = useMemo(
-    () => suppliersQuery.data?.items ?? [],
-    [suppliersQuery.data],
-  );
-
-  // Contextual action in the application header.
-  const headerAction = useMemo(
-    () =>
-      tab === 'supplier' ? (
-        <Button
-          size="sm"
-          onClick={() => setRecordSupplierOpen(true)}
-          className="h-9 gap-1.5 px-3"
-        >
-          <Plus className="size-4" />
-          Record payment
-        </Button>
-      ) : null,
-    [tab],
-  );
-
-  useRegisterHeaderAction(headerAction);
-
-  // -----------------------------------------------------
-  // CUSTOMER COLUMNS
-  // -----------------------------------------------------
+  const updateParams = (updates: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [k, v] of Object.entries(updates)) {
+      if (v === null || v === '') next.delete(k);
+      else next.set(k, v);
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const customerColumns: Column<Customer>[] = [
     {
       header: 'Customer',
-      cell: (customer) => (
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Avatar name={customer.name} className="size-9 shrink-0" />
-
+      cell: (row) => (
+        <div className="flex items-center gap-2.5">
+          <Avatar name={row.name ?? 'Customer'} className="h-8 w-8 text-xs" />
           <div className="min-w-0">
-            <p className="max-w-[220px] truncate text-sm font-semibold text-foreground">
-              {customer.name}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {customer.phone || 'No phone number'}
-            </p>
+            <p className="truncate text-sm font-medium text-slate-900">{row.name}</p>
+            {row.phone ? <p className="text-xs text-slate-500">{row.phone}</p> : null}
           </div>
         </div>
       ),
     },
     {
       header: 'Balance',
-      cell: (customer) => (
-        <CustomerBalanceBadge balance={getBalance(customer)} />
-      ),
+      cell: (row) => <CustomerBalanceBadge balance={getBalance(row)} />,
     },
     {
-      header: 'Total spent',
-      cell: (customer) => (
-        <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
-          {formatCurrency(customer.totalSpent ?? 0)}
-        </span>
-      ),
-    },
-    {
-      header: 'Actions',
-      cell: (customer) => (
-        <div className="flex items-center gap-1.5 whitespace-nowrap">
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 gap-1.5 px-2.5 text-xs"
-            onClick={() => setCollectCustomer(customer)}
-          >
-            <Wallet className="size-3.5" />
+      header: '',
+      className: 'text-right',
+      cell: (row) => (
+        <div className="flex justify-end gap-1.5">
+          <Button size="sm" className="h-8" onClick={() => setCollectCustomer(row)}>
             Collect
           </Button>
-
-          <Button
-            size="sm"
-            variant="ghost"
-            className="size-8 p-0"
-            aria-label={`Adjust balance for ${customer.name}`}
-            title="Adjust balance"
-            onClick={() => setAdjustCustomer(customer)}
-          >
-            <Pencil className="size-4" />
+          <Button size="sm" variant="outline" className="h-8" onClick={() => setPassbookCustomer(row)}>
+            Passbook
           </Button>
-
-          <Button
-            size="sm"
-            variant="ghost"
-            className="size-8 p-0"
-            aria-label={`View passbook for ${customer.name}`}
-            title="View passbook"
-            onClick={() => setHistoryCustomer(customer)}
-          >
-            <History className="size-4" />
+          <Button size="sm" variant="ghost" className="h-8" onClick={() => setAdjustCustomer(row)}>
+            Adjust
           </Button>
         </div>
       ),
     },
   ];
-
-  // -----------------------------------------------------
-  // SUPPLIER COLUMNS
-  // -----------------------------------------------------
 
   const supplierColumns: Column<SupplierPayment>[] = [
     {
       header: 'Supplier',
-      cell: (payment) => (
-        <div className="min-w-0">
-          <p className="max-w-[220px] truncate text-sm font-semibold text-foreground">
-            {payment.supplierName ?? getName(payment.supplierId, 'Supplier')}
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {shortId(getId(payment))}
-          </p>
-        </div>
+      cell: (row) => (
+        <span className="font-medium text-slate-900">
+          {row.supplierName ?? getName(row.supplierId, 'Supplier')}
+        </span>
       ),
     },
     {
       header: 'Period',
-      cell: (payment) => (
-        <span className="whitespace-nowrap text-xs text-muted-foreground">
-          {payment.fromDate || payment.toDate
-            ? `${payment.fromDate ? formatDate(payment.fromDate) : '—'} → ${
-                payment.toDate ? formatDate(payment.toDate) : '—'
-              }`
-            : '—'}
-        </span>
-      ),
+      cell: (row) =>
+        row.fromDate || row.toDate
+          ? `${row.fromDate ? formatDate(row.fromDate) : '—'} → ${row.toDate ? formatDate(row.toDate) : '—'}`
+          : '—',
     },
     {
       header: 'Amount',
-      cell: (payment) => (
-        <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
-          {formatCurrency(payment.amount)}
-        </span>
-      ),
+      cell: (row) => <span className="font-semibold tabular-nums">{formatCurrency(row.amount)}</span>,
     },
     {
       header: 'Method',
-      cell: (payment) => (
-        payment.paymentMethod
-          ? <StatusBadge status={payment.paymentMethod} />
-          : <span className="text-muted-foreground">—</span>
-      ),
+      cell: (row) => (row.paymentMethod ? <StatusBadge status={row.paymentMethod} /> : '—'),
     },
     {
       header: 'Date',
-      cell: (payment) => (
-        <span className="whitespace-nowrap text-sm text-muted-foreground">
-          {formatDate(payment.date ?? payment.createdAt)}
-        </span>
-      ),
+      cell: (row) => (row.date ? formatDate(row.date) : row.createdAt ? formatDate(row.createdAt) : '—'),
     },
   ];
 
-  const customerTotal = customersQuery.data?.meta.total ?? 0;
-  const supplierTotal = suppliersQuery.data?.meta.total ?? 0;
-
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-4 pb-6 sm:gap-5">
+    <div className="flex flex-col gap-4">
+      <BalanceKpiStrip
+        summary={summary.data}
+        supplierPayables={totalSupplierPayables}
+        isLoading={summary.isLoading}
+      />
 
-      {/* WORKFLOW TABS */}
       <Tabs
-        value={tab}
-        onValueChange={(value) =>
-          setParam('tab', value === 'supplier' ? 'supplier' : 'customer')
-        }
-        className="w-full min-w-0"
+        value={activeTab}
+        onValueChange={(val) => updateParams({ tab: val === 'suppliers' ? 'suppliers' : null, page: null })}
       >
-        <TabsList className="grid h-11 w-full grid-cols-2 rounded-xl p-1 sm:w-fit sm:min-w-[360px]">
-          <TabsTrigger
-            value="customer"
-            className="flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs sm:px-5 sm:text-sm"
-          >
-            <Users className="size-4 shrink-0" />
-            <span>Customer payments</span>
+        <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:inline-grid">
+          <TabsTrigger value="customers" className="inline-flex flex-row items-center justify-center gap-1.5">
+            <Users className="h-3.5 w-3.5 shrink-0" />
+            <span>Customers</span>
           </TabsTrigger>
-
-          <TabsTrigger
-            value="supplier"
-            className="flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs sm:px-5 sm:text-sm"
-          >
-            <Truck className="size-4 shrink-0" />
-            <span>Supplier payments</span>
+          <TabsTrigger value="suppliers" className="inline-flex flex-row items-center justify-center gap-1.5">
+            <Truck className="h-3.5 w-3.5 shrink-0" />
+            <span>Suppliers</span>
           </TabsTrigger>
         </TabsList>
 
-        {/* ===============================================
-            CUSTOMER PAYMENTS
-        ================================================ */}
-
-        <TabsContent
-          value="customer"
-          className="mt-4 space-y-3 outline-none sm:mt-5 sm:space-y-4"
-        >
-          {/* CUSTOMER TOOLBAR */}
-          <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <SearchInput
-                  value={search}
-                  onChange={(value) => setParam('search', value)}
-                  placeholder="Search customer name or phone..."
-                  className="w-full"
-                />
-              </div>
-
-              <div className="shrink-0 md:hidden">
-                <FilterButton
-                  activeCount={balanceFilter === 'all' ? 0 : 1}
-                  onClick={filters.openDrawer}
-                />
-              </div>
-            </div>
-
-            {/* DESKTOP FILTER */}
-            <div className="hidden w-[190px] shrink-0 md:block">
-              <Select
-                value={balanceFilter}
-                onChange={(event) => setParam('balance', event.target.value)}
-                aria-label="Filter customer balances"
-              >
-                <option value="all">All balances</option>
-                <option value="due">Outstanding due</option>
-                <option value="advance">Advance</option>
-                <option value="zero">Settled</option>
-              </Select>
+        <TabsContent value="customers" className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <SearchInput
+              value={search}
+              onChange={(v) => {
+                setSearch(v);
+                updateParams({ search: v || null, page: null });
+              }}
+              placeholder="Search customer name or phone…"
+              className="w-full sm:max-w-xs"
+            />
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+              {FILTER_CHIPS.map((chip) => (
+                <button
+                  key={chip.value}
+                  type="button"
+                  onClick={() =>
+                    updateParams({ balance: chip.value === 'all' ? null : chip.value, page: null })
+                  }
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${
+                    balanceFilter === chip.value
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* ACTIVE FILTER */}
-          {balanceFilter !== 'all' && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Filtered by</span>
-              <button
-                type="button"
-                onClick={() => setParam('balance', 'all')}
-                className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-muted/50 px-2 text-xs font-medium transition-colors hover:bg-muted"
-              >
-                Balance: {
-                  balanceFilter === 'due'
-                    ? 'Due'
-                    : balanceFilter === 'advance'
-                      ? 'Advance'
-                      : 'Settled'
-                }
-                <X className="size-3.5" />
-              </button>
-            </div>
-          )}
-
-          {/* MOBILE FILTER DRAWER */}
-          <FilterDrawer
-            open={filters.open}
-            onOpenChange={filters.setOpen}
-            activeCount={balanceFilter === 'all' ? 0 : 1}
-            onApply={() => {
-              setParam('balance', filters.draft.balance);
-              filters.setOpen(false);
-            }}
-            onReset={() => filters.setDraft({ balance: 'all' })}
-          >
-            <FormField label="Customer balance">
-              <Select
-                value={filters.draft.balance}
-                onChange={(event) =>
-                  filters.setField('balance', event.target.value as BalanceFilter)
-                }
-                className="min-h-10"
-                aria-label="Customer balance"
-              >
-                <option value="all">All balances</option>
-                <option value="due">Outstanding due</option>
-                <option value="advance">Advance</option>
-                <option value="zero">Settled</option>
-              </Select>
-            </FormField>
-          </FilterDrawer>
-
-          {/* LIST HEADER */}
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <h2 className="text-sm font-semibold text-foreground">
-              Customer accounts
-            </h2>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {customerTotal.toLocaleString('en-IN')} customers
-            </span>
-          </div>
-
-          {/* CUSTOMER TABLE / CARDS */}
-          <div className="min-w-0">
-            <DataTable<Customer>
-              data={filteredCustomers}
+          <div className="hidden md:block">
+            <DataTable
               columns={customerColumns}
-              keyExtractor={(customer) => getId(customer)}
-              loading={customersQuery.isPending}
-              error={
-                customersQuery.isError
-                  ? getErrorMessage(customersQuery.error)
-                  : null
-              }
-              onRetry={() => customersQuery.refetch()}
-              emptyTitle="No customers found"
-              emptyMessage="Try adjusting your search or balance filter."
-              emptyIcon={<Wallet className="size-6" />}
-              renderCard={(customer) => (
+              data={customersQuery.data?.items ?? []}
+              keyExtractor={(row, idx) => getId(row) || String(idx)}
+              loading={customersQuery.isLoading}
+              page={page}
+              totalPages={customersQuery.data?.meta?.totalPages ?? 1}
+              onPageChange={(p) => updateParams({ page: String(p) })}
+              emptyMessage="No customers match the current filter."
+            />
+          </div>
+
+          <div className="flex flex-col gap-2 md:hidden">
+            {customersQuery.isLoading ? (
+              <p className="py-8 text-center text-sm text-slate-500">Loading customers…</p>
+            ) : !customersQuery.data?.items?.length ? (
+              <p className="py-8 text-center text-sm text-slate-500">No customers found.</p>
+            ) : (
+              customersQuery.data.items.map((row) => (
                 <CustomerBalanceCard
-                  row={{
-                    ...customer,
-                    balance: getBalance(customer),
-                  }}
-                  onCollect={() => setCollectCustomer(customer)}
-                  onAdjust={() => setAdjustCustomer(customer)}
-                  onHistory={() => setHistoryCustomer(customer)}
+                  key={getId(row)}
+                  row={row}
+                  onCollect={() => setCollectCustomer(row)}
+                  onAdjust={() => setAdjustCustomer(row)}
+                  onHistory={() => setPassbookCustomer(row)}
                 />
-              )}
-              page={customersQuery.data?.meta.page ?? page}
-              totalPages={customersQuery.data?.meta.totalPages ?? 0}
-              total={customerTotal}
-              onPageChange={(nextPage) =>
-                setParam('page', String(nextPage))
-              }
+              ))
+            )}
+            <Pagination
+              page={page}
+              totalPages={customersQuery.data?.meta?.totalPages ?? 1}
+              onChange={(p) => updateParams({ page: String(p) })}
             />
           </div>
         </TabsContent>
 
-        {/* ===============================================
-            SUPPLIER PAYMENTS
-        ================================================ */}
+        <TabsContent value="suppliers" className="mt-1 flex flex-col gap-3">
+          {(supplierOutstandingQuery.data?.length ?? 0) > 0 ? (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Outstanding Payables
+              </h3>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {supplierOutstandingQuery.data!.map((item) => (
+                  <SupplierOutstandingCard
+                    key={item.supplierId}
+                    item={item}
+                    onPay={() => {
+                      setSelectedSupplierPay({ id: item.supplierId, amount: item.outstanding });
+                      setRecordSupplierOpen(true);
+                    }}
+                    onHistory={() =>
+                      setSupplierHistory({ id: item.supplierId, name: item.supplierName })
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
 
-        <TabsContent
-          value="supplier"
-          className="mt-4 space-y-3 outline-none sm:mt-5 sm:space-y-4"
-        >
-          {/* SUPPLIER TOOLBAR */}
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="min-w-0 flex-1 sm:max-w-md">
-              <SearchInput
-                value={search}
-                onChange={(value) => setParam('search', value)}
-                placeholder="Search supplier or payment..."
-                className="w-full"
+          <div className="flex flex-col gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Payment History
+            </h3>
+            <div className="hidden md:block">
+              <DataTable
+                columns={supplierColumns}
+                data={supplierPaymentsQuery.data?.items ?? []}
+                keyExtractor={(row, idx) => getId(row) || String(idx)}
+                loading={supplierPaymentsQuery.isLoading}
+                emptyMessage="No supplier payments recorded."
               />
             </div>
-          </div>
-
-          {/* LIST HEADER */}
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <h2 className="text-sm font-semibold text-foreground">
-              Supplier transactions
-            </h2>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {supplierTotal.toLocaleString('en-IN')} payments
-            </span>
-          </div>
-
-          {/* SUPPLIER TABLE / CARDS */}
-          <div className="min-w-0">
-            <DataTable<SupplierPayment>
-              data={supplierPayments}
-              columns={supplierColumns}
-              keyExtractor={(payment) => getId(payment)}
-              loading={suppliersQuery.isPending}
-              error={
-                suppliersQuery.isError
-                  ? getErrorMessage(suppliersQuery.error)
-                  : null
-              }
-              onRetry={() => suppliersQuery.refetch()}
-              emptyTitle="No supplier payments found"
-              emptyMessage="Record a supplier payment to get started."
-              emptyIcon={<Wallet className="size-6" />}
-              emptyActionLabel="Record payment"
-              onEmptyAction={() => setRecordSupplierOpen(true)}
-              renderCard={(payment) => (
-                <SupplierPaymentCard payment={payment} />
-              )}
-              page={suppliersQuery.data?.meta.page ?? page}
-              totalPages={suppliersQuery.data?.meta.totalPages ?? 0}
-              total={supplierTotal}
-              onPageChange={(nextPage) =>
-                setParam('page', String(nextPage))
-              }
-            />
+            <div className="flex flex-col gap-2 md:hidden">
+              {(supplierPaymentsQuery.data?.items ?? []).map((p, idx) => (
+                <SupplierPaymentCard
+                  key={getId(p) || idx}
+                  payment={p}
+                  onHistory={
+                    p.supplierId
+                      ? () =>
+                          setSupplierHistory({
+                            id: typeof p.supplierId === 'string' ? p.supplierId : getId(p.supplierId),
+                            name: p.supplierName ?? getName(p.supplierId, 'Supplier'),
+                          })
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
           </div>
         </TabsContent>
       </Tabs>
 
-      {/* ===============================================
-          COLLECT PAYMENT
-      ================================================ */}
-
-      <Sheet
-        open={Boolean(collectCustomer)}
-        onOpenChange={(open) => {
-          if (!open) setCollectCustomer(null);
-        }}
-      >
-        <SheetContent side="bottom">
-          <SheetHeader>
-            <SheetTitle className="pr-8">
-              Collect payment
-              {collectCustomer ? ` — ${collectCustomer.name}` : ''}
-            </SheetTitle>
-          </SheetHeader>
-          <SheetBody>
-            {collectCustomer && (
-              <CustomerPaymentForm
-                customerId={getId(collectCustomer)}
-                defaultAmount={
-                  getBalance(collectCustomer) > 0
-                    ? getBalance(collectCustomer)
-                    : undefined
-                }
-                onSuccess={() => setCollectCustomer(null)}
-              />
-            )}
-          </SheetBody>
-        </SheetContent>
-      </Sheet>
-
-      {/* ADJUST BALANCE */}
-      <Dialog
-        open={Boolean(adjustCustomer)}
-        onOpenChange={(open) => {
-          if (!open) setAdjustCustomer(null);
-        }}
-      >
+      {/* Collect Customer Payment */}
+      <Dialog open={Boolean(collectCustomer)} onOpenChange={(o) => !o && setCollectCustomer(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="pr-6">
-              Adjust balance
-              {adjustCustomer ? ` — ${adjustCustomer.name}` : ''}
-            </DialogTitle>
+            <DialogTitle>Collect Payment — {collectCustomer?.name}</DialogTitle>
           </DialogHeader>
           <DialogBody>
-            {adjustCustomer && (
+            {collectCustomer ? (
+              <CustomerPaymentForm
+                customerId={getId(collectCustomer)}
+                defaultAmount={getBalance(collectCustomer) > 0 ? getBalance(collectCustomer) : undefined}
+                onSuccess={() => setCollectCustomer(null)}
+              />
+            ) : null}
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
+
+      {/* Adjust Customer Balance */}
+      <Dialog open={Boolean(adjustCustomer)} onOpenChange={(o) => !o && setAdjustCustomer(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Adjust Balance — {adjustCustomer?.name}</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            {adjustCustomer ? (
               <AdjustCustomerForm
                 customer={adjustCustomer}
                 onSuccess={() => setAdjustCustomer(null)}
               />
-            )}
+            ) : null}
           </DialogBody>
         </DialogContent>
       </Dialog>
 
-      {/* ===============================================
-          PASSBOOK
-      ================================================ */}
-
-      <Sheet
-        open={Boolean(historyCustomer)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setHistoryCustomer(null);
-            setEditingEntry(null);
-            setDeletingEntry(null);
-          }
-        }}
-      >
-        <SheetContent side="bottom">
-          <SheetHeader>
-            <SheetTitle className="pr-8">
-              Passbook
-              {historyCustomer ? ` — ${historyCustomer.name}` : ''}
-            </SheetTitle>
-          </SheetHeader>
-
-          <SheetBody>
-            {historyQuery.isPending ? (
-              <div className="space-y-3 py-3">
-                {[1, 2, 3].map((item) => (
-                  <div
-                    key={item}
-                    className="h-16 animate-pulse rounded-xl bg-muted"
-                  />
-                ))}
-              </div>
-            ) : historyQuery.isError ? (
-              <div className="flex flex-col items-center gap-3 py-8 text-center">
-                <p className="text-sm text-destructive">
-                  {getErrorMessage(historyQuery.error)}
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => historyQuery.refetch()}
-                >
-                  Try again
-                </Button>
-              </div>
-            ) : (historyQuery.data?.entries ?? []).length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-                <div className="flex size-11 items-center justify-center rounded-full bg-muted">
-                  <History className="size-5 text-muted-foreground" />
-                </div>
-                <p className="text-sm font-medium">No transactions yet</p>
-                <p className="text-xs text-muted-foreground">
-                  Customer transactions will appear here.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {(historyQuery.data?.entries ?? []).map((entry, index) => {
-                  const isDebit = entry.type === 'debit';
-
-                  return (
-                    <article
-                      key={String(entry.id ?? entry.referenceId ?? index)}
-                      className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex min-w-0 items-start gap-2.5">
-                        <div
-                          className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
-                            isDebit
-                              ? 'bg-red-50 text-red-600'
-                              : 'bg-emerald-50 text-emerald-600'
-                          }`}
-                        >
-                          {isDebit ? (
-                            <ArrowDownLeft className="size-4" />
-                          ) : (
-                            <ArrowUpRight className="size-4" />
-                          )}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <p className="break-words text-sm font-medium text-foreground">
-                            {entry.description}
-                          </p>
-
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {formatDate(entry.date)}
-                            {entry.transactionId
-                              ? ` · ${entry.transactionId}`
-                              : ''}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-                        <Badge
-                          variant={isDebit ? 'danger' : 'success'}
-                          className="whitespace-nowrap"
-                        >
-                          {isDebit ? '+' : '−'}
-                          {formatCurrency(entry.amount)}
-                        </Badge>
-
-                        {entry.isEditable && (
-                          <div className="flex items-center gap-1">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 gap-1 px-2.5 text-xs"
-                              onClick={() => setEditingEntry(entry)}
-                            >
-                              <Pencil className="size-3.5" />
-                              Edit
-                            </Button>
-
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-8 px-2.5 text-xs text-destructive hover:text-destructive"
-                              onClick={() => setDeletingEntry(entry)}
-                            >
-                              Delete
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </SheetBody>
-        </SheetContent>
-      </Sheet>
-
-      {/* EDIT PASSBOOK ENTRY */}
+      {/* Record Supplier Payment */}
       <Dialog
-        open={Boolean(editingEntry)}
-        onOpenChange={(open) => {
-          if (!open) setEditingEntry(null);
+        open={recordSupplierOpen}
+        onOpenChange={(o) => {
+          setRecordSupplierOpen(o);
+          if (!o) setSelectedSupplierPay(null);
         }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit transaction</DialogTitle>
+            <DialogTitle>Record Supplier Payment</DialogTitle>
           </DialogHeader>
           <DialogBody>
-            {editingEntry && (
-              <EditPassbookEntryForm
-                entry={editingEntry}
-                onSuccess={() => setEditingEntry(null)}
-              />
-            )}
+            <SupplierPaymentForm
+              defaultSupplierId={selectedSupplierPay?.id}
+              defaultAmount={selectedSupplierPay?.amount}
+              onSuccess={() => {
+                setRecordSupplierOpen(false);
+                setSelectedSupplierPay(null);
+              }}
+            />
           </DialogBody>
         </DialogContent>
       </Dialog>
 
-      {/* DELETE PAYMENT */}
+      {/* Customer Passbook & Monthly Ledger Drawer */}
+      <PassbookDrawer
+        customer={passbookCustomer}
+        onClose={() => setPassbookCustomer(null)}
+        onEditEntry={(entry) => setEditingEntry(entry)}
+        onDeleteEntry={(entry) => setDeletingEntry(entry)}
+        onVoidEntry={(entry) => setVoidingEntry(entry)}
+      />
+
+      {/* Supplier History Drawer */}
+      <SupplierHistoryDrawer
+        supplier={supplierHistory}
+        onClose={() => setSupplierHistory(null)}
+      />
+
+      {/* Edit Entry */}
+      <Dialog open={Boolean(editingEntry)} onOpenChange={(o) => !o && setEditingEntry(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Entry</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            {editingEntry ? (
+              <EditPaymentForm entry={editingEntry} onSuccess={() => setEditingEntry(null)} />
+            ) : null}
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Entry */}
       <ConfirmDialog
         open={Boolean(deletingEntry)}
-        onOpenChange={(open) => {
-          if (!open) setDeletingEntry(null);
-        }}
-        title="Delete payment?"
-        description="This payment entry will be permanently deleted. This action cannot be undone."
-        confirmLabel="Delete payment"
+        onOpenChange={(o) => !o && setDeletingEntry(null)}
+        title="Delete payment entry?"
+        description="This will permanently remove the payment and recalculate the customer balance."
+        confirmLabel="Delete"
+        danger
         loading={deletePayment.isPending}
         onConfirm={() => {
-          if (!deletingEntry) return;
-
-          const id = String(deletingEntry.id ?? '');
-
-          if (!id) {
-            toast.error('Missing payment reference');
-            return;
-          }
-
-          deletePayment.mutate(id, {
-            onSuccess: () => setDeletingEntry(null),
-            onError: (error) => toast.error(getErrorMessage(error)),
-          });
+          const id = deletingEntry ? getId(deletingEntry) : '';
+          if (!id) return;
+          deletePayment.mutate(id, { onSuccess: () => setDeletingEntry(null) });
         }}
       />
 
-      {/* RECORD SUPPLIER PAYMENT */}
-      <Sheet
-        open={recordSupplierOpen}
-        onOpenChange={setRecordSupplierOpen}
-      >
-        <SheetContent side="bottom">
-          <SheetHeader>
-            <SheetTitle>Record supplier payment</SheetTitle>
-          </SheetHeader>
-          <SheetBody>
-            <SupplierPaymentForm
-              onSuccess={() => setRecordSupplierOpen(false)}
-            />
-          </SheetBody>
-        </SheetContent>
-      </Sheet>
-    </main>
+      {/* Void Transaction */}
+      <ConfirmDialog
+        open={Boolean(voidingEntry)}
+        onOpenChange={(o) => !o && setVoidingEntry(null)}
+        title="Void transaction?"
+        description="This will void the transaction and reverse its effect on the customer balance."
+        confirmLabel="Void"
+        danger
+        loading={voidTransaction.isPending}
+        onConfirm={() => {
+          const id = voidingEntry ? getId(voidingEntry) : '';
+          if (!id) return;
+          voidTransaction.mutate(id, { onSuccess: () => setVoidingEntry(null) });
+        }}
+      />
+    </div>
   );
 }

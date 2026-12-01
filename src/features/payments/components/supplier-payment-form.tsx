@@ -11,7 +11,15 @@ import { formatCurrency, getErrorMessage, getId, getName, todayLocal } from '@/l
 import { supplierPaymentSchema, type SupplierPaymentInput } from '../schemas';
 import { useRecordSupplierPayment, useSupplierCollectionTotal, useSuppliersLite } from '../hooks';
 
-export function SupplierPaymentForm({ onSuccess }: { onSuccess?: () => void }) {
+export function SupplierPaymentForm({
+  defaultSupplierId = '',
+  defaultAmount = 0,
+  onSuccess,
+}: {
+  defaultSupplierId?: string;
+  defaultAmount?: number;
+  onSuccess?: () => void;
+}) {
   const { data: suppliers, isPending: suppliersLoading } = useSuppliersLite();
 
   const {
@@ -22,10 +30,10 @@ export function SupplierPaymentForm({ onSuccess }: { onSuccess?: () => void }) {
   } = useForm<SupplierPaymentInput>({
     resolver: zodResolver(supplierPaymentSchema) as unknown as Resolver<SupplierPaymentInput>,
     defaultValues: {
-      supplierId: '',
+      supplierId: defaultSupplierId,
       fromDate: todayLocal(),
       toDate: todayLocal(),
-      amount: 0,
+      amount: defaultAmount,
       paymentMethod: 'cash',
       transactionRef: '',
       notes: '',

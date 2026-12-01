@@ -19,7 +19,6 @@ import { deliveriesApi } from './api';
 import { useDeliveryBoard } from './hooks';
 import { DeliveryCard } from './components/delivery-card';
 import { DeliveryDetailsDrawer } from './components/delivery-details-drawer';
-import { UnconfirmedReview } from './components/unconfirmed-review';
 import { DeliveryFilters } from './components/delivery-filters';
 
 export default function DeliveriesPage() {
@@ -33,7 +32,6 @@ export default function DeliveriesPage() {
   const [areaFilter, setAreaFilter] = useState(searchParams.get('area') || '');
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [drawerEntries, setDrawerEntries] = useState<DeliveryBoardEntry[] | null>(null);
-  const [unconfirmedOpen, setUnconfirmedOpen] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   const debouncedSearch = useDebounce(search, 300);
@@ -263,8 +261,8 @@ export default function DeliveriesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3 p-2 sm:p-4 lg:p-6 w-full max-w-[620px] lg:max-w-7xl mx-auto box-border overflow-x-hidden">
-      {/* ── Date header & Review unconfirmed (Responsive Header on Desktop) ── */}
+    <div className="flex flex-col gap-1 px-2 sm:p-4 lg:p-6 w-full max-w-[620px] lg:max-w-7xl mx-auto box-border overflow-x-hidden">
+      {/* ── Date header (Responsive Header on Desktop) ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm w-full sm:w-auto sm:min-w-[280px]">
           <button
@@ -310,25 +308,8 @@ export default function DeliveriesPage() {
           <span className="text-xs text-slate-500 hidden sm:inline">
             {groups.length} {groups.length === 1 ? 'customer' : 'customers'}
           </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setUnconfirmedOpen(true)}
-            className="h-9 px-3 text-xs"
-          >
-            <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
-            Review unconfirmed
-          </Button>
         </div>
       </div>
-
-      {/* ── Evening gate cue ─────────────────────────────────────── */}
-      {eveningLocked && (
-        <div className="flex items-center gap-2 px-3 py-2 text-xs bg-amber-50 border border-amber-100 rounded-lg">
-          <span className="text-amber-600" aria-hidden="true">!</span>
-          <span className="text-amber-700 font-medium">Evening deliveries start at 5:00 PM</span>
-        </div>
-      )}
 
       {/* ── Filters + search ─────────────────────────────────────── */}
       <DeliveryFilters
@@ -347,14 +328,7 @@ export default function DeliveriesPage() {
       />
 
       <Separator />
-
-      {/* ── Section header on mobile ─────────────────────────────── */}
-      <div className="flex items-center justify-between gap-2 sm:hidden">
-        <h2 className="text-sm font-semibold text-slate-900">
-          Deliveries ({groups.length})
-        </h2>
-      </div>
-
+      
       {/* ── Delivery list / grid ─────────────────────────────────── */}
       {groups.length === 0 ? (
         <EmptyState
@@ -364,7 +338,7 @@ export default function DeliveriesPage() {
           onAction={handleToday}
         />
       ) : (
-        <div className="flex flex-col gap-1.5 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 sm:gap-3">
+        <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 sm:gap-3">
           {groups.map((g) => (
             <DeliveryCard
               key={g.key}
@@ -394,13 +368,6 @@ export default function DeliveriesPage() {
           {drawerEntries && drawerEntries.length > 0 && (
             <DeliveryDetailsDrawer entries={drawerEntries} date={date} onClose={() => setDrawerEntries(null)} />
           )}
-        </SheetContent>
-      </Sheet>
-
-      {/* ── Unconfirmed review ───────────────────────────────────── */}
-      <Sheet open={unconfirmedOpen} onOpenChange={setUnconfirmedOpen}>
-        <SheetContent side="bottom" className="lg:w-[480px]">
-          <UnconfirmedReview onClose={() => setUnconfirmedOpen(false)} />
         </SheetContent>
       </Sheet>
     </div>

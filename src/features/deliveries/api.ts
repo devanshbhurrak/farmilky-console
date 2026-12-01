@@ -217,18 +217,4 @@ export const deliveriesApi = {
   // ── Delivery detail ──────────────────────────────────────────────────────
 
   getDelivery: (id: string) => api.get<unknown>(`/api/deliveries/admin/${id}`),
-
-  // ── Unconfirmed prior-day deliveries (bulk confirmation) ─────────────────
-
-  unconfirmed: (params: { days?: number; slot?: 'morning' | 'evening' }) =>
-    api.get<{ fromDate: string; toDate: string; days: number; total: number; items: unknown[] }>(
-      '/api/deliveries/admin/unconfirmed',
-      { days: params.days, slot: params.slot },
-    ),
-
-  confirmUnconfirmed: (params: { days?: number; slot?: 'morning' | 'evening' }) =>
-    api.post<{ fromDate: string; toDate: string; days: number; total: number; confirmed: number; failed: number; failures: unknown[] }>(
-      '/api/deliveries/admin/unconfirmed/confirm',
-      { days: params.days, slot: params.slot },
-    ),
 };

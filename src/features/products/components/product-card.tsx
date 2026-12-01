@@ -1,6 +1,5 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { StatusBadge } from '@/components/data/status-badge';
 import { formatCurrency, getImageUrl, titleCase } from '@/lib/utils';
 import type { Product } from '@/types/product';
@@ -23,14 +22,14 @@ export function ProductCard({
   const image = product.imageUrl ?? product.image;
 
   return (
-    <Card
-      className={onClick ? 'cursor-pointer' : undefined}
+    <div
+      className={onClick ? 'cursor-pointer rounded-lg transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none active:scale-[0.99]' : undefined}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter') onClick(); } : undefined}
     >
-      <CardContent className="flex gap-3 p-4">
+      <div className="flex gap-3">
         {image ? (
           <img
             src={getImageUrl(image)}
@@ -77,7 +76,7 @@ export function ProductCard({
             <Trash2 aria-hidden />
           </Button>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

@@ -334,13 +334,13 @@ export default function CustomerDetailPage() {
   const mapUrl = mapAddress ? `https://www.google.com/maps?q=${mapAddress.lat},${mapAddress.lng}` : null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2">
       <PageHeader
         title={customer.name}
         breadcrumbs={[{ label: 'Customers', path: '/customers' }, { label: customer.name }]}
       />
 
-      <Card>
+      <Card className="-mt-3">
         <CardContent className="relative flex flex-col gap-3 px-4 pt-4 pb-1.5 lg:p-4 lg:pt-4 lg:pb-1.5">
           {/* Identity — name, status, dues (desktop); email left / phone pinned right */}
           <div className="min-w-0 space-y-1">
@@ -360,8 +360,8 @@ export default function CustomerDetailPage() {
                     : 'No dues'}
               </Badge>
             </div>
-            {/* Same row, opposite corners — email left (truncates), phone pinned right */}
-            <div className="flex items-center gap-x-3 text-sm text-slate-600">
+            {/* Contact row — left-aligned email and phone */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
               {customer.email && (
                 <span className="flex min-w-0 items-center gap-1.5">
                   <Mail className="size-3.5 shrink-0 text-slate-400" aria-hidden />
@@ -369,7 +369,7 @@ export default function CustomerDetailPage() {
                 </span>
               )}
               {customer.phone && (
-                <span className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                   <Phone className="size-3.5 shrink-0 text-slate-400" aria-hidden />
                   {customer.phone}
                 </span>

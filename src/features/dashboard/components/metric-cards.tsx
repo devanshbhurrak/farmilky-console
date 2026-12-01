@@ -59,7 +59,7 @@ export function MetricCards({
       value: formatCurrency(num(s.pending_amount ?? s.pendingCod ?? s.codPending ?? s.pendingCOD)),
       icon: <Wallet className="size-4" />,
       iconClassName: 'bg-rose-50 text-rose-600 border border-rose-100',
-      href: '/balances',
+      href: '/payments?balance=due',
       subtext: s.pending_payments != null ? `${formatNumber(num(s.pending_payments))} customers` : 'Outstanding balance',
     },
     {

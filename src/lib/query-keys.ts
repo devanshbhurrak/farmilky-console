@@ -32,9 +32,12 @@ export const queryKeys = {
   payments: {
     all: () => ['payments'] as const,
     list: (filters: unknown) => ['payments', 'list', filters] as const,
+    balanceSummary: (search?: string) => ['payments', 'balance-summary', search ?? ''] as const,
     passbook: (userId: string) => ['payments', 'passbook', userId] as const,
-    ledger: (userId: string) => ['payments', 'ledger', userId] as const,
+    ledger: (userId: string, month?: string) => ['payments', 'ledger', userId, month ?? ''] as const,
     supplier: (filters: unknown) => ['payments', 'supplier', filters] as const,
+    supplierOutstanding: () => ['payments', 'supplier-outstanding'] as const,
+    supplierHistory: (supplierId: string, params?: unknown) => ['payments', 'supplier-history', supplierId, params] as const,
   },
   expenses: {
     all: () => ['expenses'] as const,

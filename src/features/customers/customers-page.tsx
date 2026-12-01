@@ -367,15 +367,15 @@ export default function CustomersPage() {
   // --------------------------------------------------
 
   return (
-    <main className="flex w-full min-w-0 flex-col gap-4 pb-6 sm:gap-5">
+    <main className="flex w-full min-w-0 flex-col gap-3 pb-4">
 
       {/* Page header */}
 
       {/* Search and filters */}
-      <section className="flex min-w-0 flex-col gap-3">
+      <section className="flex min-w-0 flex-col gap-2">
 
         {/* Single-row search and filters on desktop */}
-        <div className="flex min-w-0 flex-col gap-2.5 lg:flex-row lg:items-center">
+        <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center">
 
           {/* Search */}
           <div className="flex min-w-0 flex-1 items-center gap-2">

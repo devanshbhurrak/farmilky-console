@@ -214,10 +214,16 @@ export function SubscriptionForm({
       onSubmit={handleSubmit((values) => {
         const v = values as unknown as SubscriptionInput;
         const slots = (v.slots ?? []).filter((s): s is SlotOption => SLOT_OPTIONS.includes(s as SlotOption));
-        const slotQtyMap = v.slotQuantities ?? {};
+        const slotQtyMap =
+          slots.length === 1
+            ? { [slots[0]]: Number(v.quantityPerDelivery) || v.quantityPerDelivery }
+            : (v.slotQuantities ?? {});
         const deliverySlots = slots.map((slot) => ({
           slot,
-          quantityPerDelivery: slots.length > 1 ? Number(slotQtyMap[slot] ?? v.quantityPerDelivery) || 1 : Number(slotQtyMap[slot] ?? v.quantityPerDelivery) || v.quantityPerDelivery,
+          quantityPerDelivery:
+            slots.length > 1
+              ? Number(slotQtyMap[slot] ?? v.quantityPerDelivery) || 1
+              : Number(v.quantityPerDelivery) || v.quantityPerDelivery,
         }));
         const total = deliverySlots.reduce((sum, s) => sum + (s.quantityPerDelivery ?? 0), 0);
         // Only include customPrice when it's actually a custom price (differs from standard price)

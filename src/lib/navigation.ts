@@ -56,7 +56,6 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'My Route', path: '/agent', icon: Truck, permission: 'manifest.view_today', group: 'operations' },
   { label: 'Payments', path: '/payments', icon: Wallet, adminOnly: true, group: 'finance' },
   { label: 'Invoices', path: '/invoices', icon: Receipt, adminOnly: true, group: 'finance' },
-  { label: 'Balances', path: '/balances', icon: Scale, adminOnly: true, group: 'finance' },
   { label: 'Expenses', path: '/expenses', icon: Landmark, adminOnly: true, group: 'finance' },
   { label: 'Areas', path: '/areas', icon: MapPin, adminOnly: true, group: 'operations' },
   { label: 'Agents', path: '/agents', icon: UserCog, adminOnly: true, group: 'people' },

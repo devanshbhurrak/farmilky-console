@@ -1,7 +1,6 @@
 import { ChevronRight, MapPin, Phone } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
 import { formatCurrency } from '@/lib/utils';
 import type { Customer } from '@/types/customer';
 import { customerAddress, customerBalance } from '../customer-utils';
@@ -20,8 +19,8 @@ export function CustomerCard({
   const open = () => onOpen?.(customer);
 
   return (
-    <Card
-      className="group cursor-pointer p-3.5 transition-all duration-150 hover:border-primary-200 hover:shadow-elevated focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none active:scale-[0.99]"
+    <div
+      className="group cursor-pointer rounded-lg transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none active:scale-[0.99]"
       role="button"
       tabIndex={0}
       aria-label={`Open details for ${customer.name}`}
@@ -33,8 +32,8 @@ export function CustomerCard({
         }
       }}
     >
-      <div className="flex items-center gap-3">
-        <Avatar name={customer.name} className="size-11 text-sm shadow-sm ring-2 ring-white" />
+      <div className="flex items-center gap-2.5">
+        <Avatar name={customer.name} className="size-10 text-sm shadow-sm ring-2 ring-white" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <p className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
@@ -53,7 +52,7 @@ export function CustomerCard({
               <span className="truncate">{address}</span>
             </p>
           )}
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <Badge
               variant={balance > 0 ? 'warning' : balance < 0 ? 'info' : 'success'}
               className="px-2 py-0.5 text-[11px]"
@@ -88,6 +87,6 @@ export function CustomerCard({
           />
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

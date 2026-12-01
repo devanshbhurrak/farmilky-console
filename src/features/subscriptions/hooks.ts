@@ -23,6 +23,7 @@ export function useSubscriptions(params: SubscriptionListParams) {
             customerName: r.customerName ?? sub.customerName,
             customerPhone: r.customerPhone ?? sub.customerPhone,
             customerEmail: r.customerEmail ?? sub.customerEmail,
+            productName: r.productName ?? sub.productName,
           } as Subscription;
         }
         return raw;
