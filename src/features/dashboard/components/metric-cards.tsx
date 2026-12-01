@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, IndianRupee, Repeat, ShoppingCart, Truck, Users, Wallet } from 'lucide-react';
+import { ArrowUpRight, IndianRupee, Repeat, ShoppingCart, Truck, Users, Wallet } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatCurrency, formatNumber } from '@/lib/utils';
 import type { DashboardStat } from '../types';
@@ -80,27 +80,25 @@ export function MetricCards({
           to={c.href}
           className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
         >
-          <Card className="h-full transition-all duration-150 group-hover:border-slate-300 group-hover:shadow-md active:scale-[0.98]">
-            <CardContent className="flex flex-col justify-between p-3 sm:p-4">
-              <div className="flex items-center justify-between gap-1.5 pb-2">
-                <span className={`flex size-7 sm:size-8 items-center justify-center rounded-lg ${c.iconClassName}`}>
-                  {c.icon}
-                </span>
-                <ChevronRight className="size-3.5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate" title={c.label}>
-                  {c.label}
-                </p>
-                <p className="mt-0.5 text-base sm:text-lg lg:text-xl font-bold tracking-tight text-slate-900 truncate">
-                  {c.value}
-                </p>
-                <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 truncate">
-                  {c.subtext}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="h-full rounded-xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-sm transition-all duration-200 group-hover:border-slate-300 group-hover:shadow-md active:scale-[0.98] flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2 pb-3">
+              <span className={`flex size-9 items-center justify-center rounded-lg border shadow-xs ${c.iconClassName}`}>
+                {c.icon}
+              </span>
+              <ArrowUpRight className="size-4 text-slate-300 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary-600" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate" title={c.label}>
+                {c.label}
+              </p>
+              <p className="mt-1 text-lg sm:text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">
+                {c.value}
+              </p>
+              <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 truncate">
+                {c.subtext}
+              </p>
+            </div>
+          </div>
         </Link>
       ))}
     </div>

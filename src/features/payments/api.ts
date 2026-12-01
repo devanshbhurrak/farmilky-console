@@ -51,9 +51,11 @@ export interface RecordSupplierPaymentInput {
 }
 
 export interface RecordSupplierAdjustmentInput {
-  type: 'credit_adjustment' | 'debit_adjustment';
+  type: 'credit_adjustment' | 'debit_adjustment' | 'credit' | 'debit';
   amount: number;
   date: string;
+  category?: string;
+  description?: string;
   notes?: string;
 }
 

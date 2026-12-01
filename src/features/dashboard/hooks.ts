@@ -56,17 +56,35 @@ export function useTodayShift() {
   });
 }
 
+export interface DeliveryBoardSummary {
+  total: number;
+  delivered: number;
+  pending: number;
+  remainingDeliveries: number;
+}
+
 export function useBoardSummary(date: string) {
   return useQuery({
-    queryKey: [...queryKeys.subscriptions.deliveryBoard(date, 'morning'), 'summary'],
-    queryFn: async (): Promise<{ remainingDeliveries: number; raw: unknown }> => {
-      const res = unwrapOrThrow(await dashboardApi.deliveryBoard(date, 'morning'));
-      if (!res) return { remainingDeliveries: 0, raw: null };
+    queryKey: [...queryKeys.subscriptions.deliveryBoard(date, 'all'), 'summary'],
+    queryFn: async (): Promise<{
+      remainingDeliveries: number;
+      total: number;
+      delivered: number;
+      pending: number;
+      raw: unknown;
+    }> => {
+      const res = unwrapOrThrow(await dashboardApi.deliveryBoard(date));
+      if (!res) {
+        return { remainingDeliveries: 0, total: 0, delivered: 0, pending: 0, raw: null };
+      }
       const unwrapped = unwrapData<unknown>(res as { success?: boolean; data?: unknown });
       const obj = (unwrapped && typeof unwrapped === 'object' ? unwrapped : {}) as Record<string, unknown>;
       const summary = (obj.summary ?? {}) as Record<string, unknown>;
-      const remaining = Number(summary.remainingDeliveries ?? summary.remaining ?? summary.pending ?? 0) || 0;
-      return { remainingDeliveries: remaining, raw: res };
+      const total = Number(summary.total ?? 0) || 0;
+      const delivered = Number(summary.delivered ?? 0) || 0;
+      const pending = Number(summary.pending ?? 0) || 0;
+      const remaining = Number(summary.remainingDeliveries ?? summary.remaining ?? pending ?? 0) || 0;
+      return { remainingDeliveries: remaining, total, delivered, pending, raw: res };
     },
     staleTime: STALE,
   });

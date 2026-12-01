@@ -96,16 +96,29 @@ export default function DashboardPage() {
   const stats = toStats(statsQuery.data);
   const profit = toProfit(profitQuery.data);
 
-  // Delivery progress
-  const deliveryProgress = stats
-    ? {
+  // Delivery progress: use authoritative board counts (encompassing all slots and one-time orders)
+  // falling back to admin stats if the board query is not yet available.
+  const deliveryProgress = useMemo(() => {
+    if (boardQuery.data) {
+      return {
+        scheduled: toSafeCount(boardQuery.data.total),
+        delivered: toSafeCount(boardQuery.data.delivered),
+        pending: toSafeCount(boardQuery.data.remainingDeliveries),
+      };
+    }
+    if (stats) {
+      return {
         scheduled: toSafeCount(stats.today_deliveries),
         delivered: toSafeCount(stats.today_delivered),
-      }
-    : null;
+        pending: Math.max(0, toSafeCount(stats.today_deliveries) - toSafeCount(stats.today_delivered)),
+      };
+    }
+    return null;
+  }, [boardQuery.data, stats]);
 
   const pendingDeliveries = toSafeCount(
-    boardQuery.data?.remainingDeliveries,
+    boardQuery.data?.remainingDeliveries ??
+      (stats ? Math.max(0, toSafeCount(stats.today_deliveries) - toSafeCount(stats.today_delivered)) : 0),
   );
 
   // Refresh state includes background refetches as well as manual refreshes.
@@ -268,7 +281,7 @@ export default function DashboardPage() {
           <OperationsPanel
             deliveryStats={deliveryProgress}
             shift={shiftQuery.data ?? null}
-            loading={statsQuery.isLoading || shiftQuery.isLoading}
+            loading={boardQuery.isLoading && statsQuery.isLoading || shiftQuery.isLoading}
           />
         </div>
 

@@ -128,7 +128,7 @@ export function PerformancePanel({
               <span>
                 <strong>{complaintsCount}</strong> open complaints
               </span>
-              <ChevronSmallRight />
+              <ArrowUpRight className="size-3.5 opacity-70" />
             </Link>
 
             <Link
@@ -143,33 +143,35 @@ export function PerformancePanel({
               <span>
                 <strong>{returnsCount}</strong> pending returns
               </span>
-              <ChevronSmallRight />
+              <ArrowUpRight className="size-3.5 opacity-70" />
             </Link>
           </div>
 
           {/* Agents and Areas 2-column or stacked layout */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
-              <div className="flex items-center justify-between mb-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 sm:p-3.5">
+              <div className="flex items-center justify-between mb-2.5">
                 <div className="flex items-center gap-1.5">
                   <Award className="size-3.5 text-slate-500" />
                   <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Top Agents</span>
                 </div>
-                <Link to="/agents" className="text-[11px] font-medium text-blue-600 hover:underline">
-                  View agents
+                <Link to="/agents" className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary-600 hover:text-primary-700 transition-colors">
+                  <span>View agents</span>
+                  <ArrowUpRight className="size-3" />
                 </Link>
               </div>
               <Bars rows={agentRows} emptyMessage="No agent manifest history for the last 7 days." />
             </div>
 
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
-              <div className="flex items-center justify-between mb-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 sm:p-3.5">
+              <div className="flex items-center justify-between mb-2.5">
                 <div className="flex items-center gap-1.5">
                   <MapPin className="size-3.5 text-slate-500" />
                   <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Top Areas</span>
                 </div>
-                <Link to="/areas" className="text-[11px] font-medium text-blue-600 hover:underline">
-                  View areas
+                <Link to="/areas" className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary-600 hover:text-primary-700 transition-colors">
+                  <span>View areas</span>
+                  <ArrowUpRight className="size-3" />
                 </Link>
               </div>
               <Bars rows={areaRows} emptyMessage="No area dispatch history for the last 7 days." />
@@ -180,19 +182,11 @@ export function PerformancePanel({
 
       <div className="border-t border-slate-100 px-4 py-2.5 sm:px-5 flex items-center justify-between text-xs bg-slate-50/50 rounded-b-xl">
         <span className="text-slate-500">Based on past 7 days manifests</span>
-        <Link to="/deliveries" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700">
+        <Link to="/deliveries" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700 transition-colors">
           <span>Live Board</span>
-          <ArrowUpRight className="size-3" />
+          <ArrowUpRight className="size-3.5" />
         </Link>
       </div>
     </Card>
-  );
-}
-
-function ChevronSmallRight() {
-  return (
-    <svg className="size-3 text-current opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-    </svg>
   );
 }

@@ -14,6 +14,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { queryKeys } from '@/lib/query-keys';
 import { cn, getErrorMessage, todayLocal, toLocalDateStr } from '@/lib/utils';
 import type { DeliveryBoardEntry, DeliverySessionState } from '@/types/delivery';
+import { areasApi } from '@/features/areas/api';
 import { deliveriesApi } from './api';
 import { useDeliveryBoard } from './hooks';
 import { DeliveryCard } from './components/delivery-card';
@@ -29,12 +30,22 @@ export default function DeliveriesPage() {
   const [date, setDate] = useState(searchParams.get('date') || todayLocal());
   const [slot, setSlot] = useState(searchParams.get('slot') || 'all');
   const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || '');
+  const [areaFilter, setAreaFilter] = useState(searchParams.get('area') || '');
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [drawerEntries, setDrawerEntries] = useState<DeliveryBoardEntry[] | null>(null);
   const [unconfirmedOpen, setUnconfirmedOpen] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   const debouncedSearch = useDebounce(search, 300);
+
+  const areasQuery = useQuery({
+    queryKey: queryKeys.areas.list(),
+    queryFn: async () => {
+      const res = await areasApi.list();
+      return (res as unknown as { data: any[] })?.data ?? (Array.isArray(res) ? res : []);
+    },
+    staleTime: 5 * 60_000,
+  });
 
   const sessionQuery = useQuery({
     queryKey: queryKeys.deliveries.sessionState(date),
@@ -82,6 +93,7 @@ export default function DeliveriesPage() {
 
       if (statusFilter && e.deliveryStatus !== statusFilter) return false;
       if (slot !== 'all' && e.deliverySlot !== slot) return false;
+      if (areaFilter && e.areaId !== areaFilter) return false;
       if (debouncedSearch) {
         const needle = debouncedSearch.trim().toLowerCase();
         const haystack = [e.customerName, e.productName, e.areaName, e.phone, e.address]
@@ -92,7 +104,7 @@ export default function DeliveriesPage() {
       }
       return true;
     });
-  }, [entries, statusFilter, slot, debouncedSearch, eveningLocked, isToday]);
+  }, [entries, statusFilter, slot, areaFilter, debouncedSearch, eveningLocked, isToday]);
 
   const groups = useMemo<{ key: string; customerName: string; phone: string | null; address: string | null; entries: DeliveryBoardEntry[] }[]>(() => {
     const map = new Map<string, { key: string; customerName: string; phone: string | null; address: string | null; entries: DeliveryBoardEntry[] }>();
@@ -160,6 +172,16 @@ export default function DeliveriesPage() {
       if (rankA !== rankB) {
         return rankA - rankB;
       }
+
+      // Within the same completion rank, sort by route sequence (ascending, nulls last)
+      const seqA = a.entries[0]?.sequence ?? null;
+      const seqB = b.entries[0]?.sequence ?? null;
+      if (seqA !== null && seqB !== null && seqA !== seqB) {
+        return seqA - seqB;
+      }
+      if (seqA !== null && seqB === null) return -1;
+      if (seqA === null && seqB !== null) return 1;
+
       return a.customerName.localeCompare(b.customerName);
     });
   }, [filteredEntries]);
@@ -204,6 +226,13 @@ export default function DeliveriesPage() {
     setSearchParams(sp, { replace: true });
   };
 
+  const handleAreaChange = (next: string) => {
+    setAreaFilter(next);
+    const sp = new URLSearchParams(searchParams);
+    if (next) sp.set('area', next); else sp.delete('area');
+    setSearchParams(sp, { replace: true });
+  };
+
   const handleSearchChange = (v: string) => {
     setSearch(v);
     const sp = new URLSearchParams(searchParams);
@@ -234,59 +263,77 @@ export default function DeliveriesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3 p-2 sm:p-4 lg:p-6 w-full max-w-[620px] mx-auto box-border overflow-x-hidden">
-      {/* ── Date header ──────────────────────────────────────────── */}
-      <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-        <button
-          type="button"
-          onClick={handlePrevDate}
-          aria-label="Previous date"
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 active:scale-95"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-        </button>
+    <div className="flex flex-col gap-3 p-2 sm:p-4 lg:p-6 w-full max-w-[620px] lg:max-w-7xl mx-auto box-border overflow-x-hidden">
+      {/* ── Date header & Review unconfirmed (Responsive Header on Desktop) ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm w-full sm:w-auto sm:min-w-[280px]">
+          <button
+            type="button"
+            onClick={handlePrevDate}
+            aria-label="Previous date"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 active:scale-95"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+          </button>
 
-        <button
-          onClick={() => {
-            setDatePickerOpen(true);
-            datePickerRef.current?.showPicker?.();
-          }}
-          aria-label="Selected date"
-          className={cn(
-            'flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 transition-colors',
-            'bg-slate-50 text-slate-900 hover:bg-slate-100',
-          )}
-        >
-          <span className="text-[10px] font-medium text-slate-500 uppercase tracking-tighter">
-            {new Date(date).toLocaleDateString('en-IN', { weekday: 'short' })}
-          </span>
-          <span className="text-sm font-semibold tracking-tight">
-            {new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-          </span>
-          {isToday && <span className="text-[10px] font-medium text-emerald-600">Today</span>}
-        </button>
+          <button
+            onClick={() => {
+              setDatePickerOpen(true);
+              datePickerRef.current?.showPicker?.();
+            }}
+            aria-label="Selected date"
+            className={cn(
+              'flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 transition-colors',
+              'bg-slate-50 text-slate-900 hover:bg-slate-100',
+            )}
+          >
+            <span className="text-[10px] font-medium text-slate-500 uppercase tracking-tighter">
+              {new Date(date).toLocaleDateString('en-IN', { weekday: 'short' })}
+            </span>
+            <span className="text-sm font-semibold tracking-tight">
+              {new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+            </span>
+            {isToday && <span className="text-[10px] font-medium text-emerald-600">Today</span>}
+          </button>
 
-        <button
-          type="button"
-          onClick={handleNextDate}
-          aria-label="Next date"
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 active:scale-95"
-        >
-          <ArrowRight className="size-4" aria-hidden />
-        </button>
+          <button
+            type="button"
+            onClick={handleNextDate}
+            aria-label="Next date"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 active:scale-95"
+          >
+            <ArrowRight className="size-4" aria-hidden />
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between sm:justify-end gap-2">
+          <span className="text-xs text-slate-500 hidden sm:inline">
+            {groups.length} {groups.length === 1 ? 'customer' : 'customers'}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setUnconfirmedOpen(true)}
+            className="h-9 px-3 text-xs"
+          >
+            <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
+            Review unconfirmed
+          </Button>
+        </div>
       </div>
 
       {/* ── Evening gate cue ─────────────────────────────────────── */}
       {eveningLocked && (
-        <div className="flex items-center gap-2 px-2 py-1.5 text-xs bg-amber-50 border border-amber-100 rounded-lg">
+        <div className="flex items-center gap-2 px-3 py-2 text-xs bg-amber-50 border border-amber-100 rounded-lg">
           <span className="text-amber-600" aria-hidden="true">!</span>
-          <span className="text-amber-700">Evening deliveries start at 5:00 PM</span>
+          <span className="text-amber-700 font-medium">Evening deliveries start at 5:00 PM</span>
         </div>
       )}
 
       {/* ── Filters + search ─────────────────────────────────────── */}
       <DeliveryFilters
-        filters={{ date, slot, status: statusFilter, search }}
+        filters={{ date, slot, status: statusFilter, search, area: areaFilter }}
+        areas={Array.isArray(areasQuery.data) ? areasQuery.data.map((a: any) => ({ id: a.id, name: a.name })) : []}
         onChange={(next) => {
           if (next.date !== date) {
             setDate(next.date);
@@ -294,29 +341,21 @@ export default function DeliveriesPage() {
           }
           if (next.slot !== slot) handleSlotChange(next.slot);
           if (next.status !== statusFilter) handleStatusChange(next.status);
+          if (next.area !== areaFilter) handleAreaChange(next.area ?? '');
           if (next.search !== search) handleSearchChange(next.search);
         }}
       />
 
       <Separator />
 
-      {/* ── Unconfirmed review entry ─────────────────────────────── */}
-      <div className="flex items-center justify-between gap-2">
+      {/* ── Section header on mobile ─────────────────────────────── */}
+      <div className="flex items-center justify-between gap-2 sm:hidden">
         <h2 className="text-sm font-semibold text-slate-900">
-          Deliveries for {new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+          Deliveries ({groups.length})
         </h2>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setUnconfirmedOpen(true)}
-          className="h-8 px-2 text-xs"
-        >
-          <RefreshCw className="mr-1 size-3.5" aria-hidden="true" />
-          Review unconfirmed
-        </Button>
       </div>
 
-      {/* ── Delivery list ────────────────────────────────────────── */}
+      {/* ── Delivery list / grid ─────────────────────────────────── */}
       {groups.length === 0 ? (
         <EmptyState
           title="No deliveries"
@@ -325,7 +364,7 @@ export default function DeliveriesPage() {
           onAction={handleToday}
         />
       ) : (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 sm:gap-3">
           {groups.map((g) => (
             <DeliveryCard
               key={g.key}
@@ -349,9 +388,9 @@ export default function DeliveriesPage() {
         hidden
       />
 
-      {/* ── Delivery details drawer (bottom sheet on mobile) ─────── */}
+      {/* ── Delivery details drawer (bottom sheet on mobile, slide-over / sheet on desktop) ─────── */}
       <Sheet open={drawerEntries !== null} onOpenChange={(open) => { if (!open) setDrawerEntries(null); }}>
-        <SheetContent side="bottom" className="overflow-hidden">
+        <SheetContent side="bottom" className="overflow-hidden lg:w-[540px]">
           {drawerEntries && drawerEntries.length > 0 && (
             <DeliveryDetailsDrawer entries={drawerEntries} date={date} onClose={() => setDrawerEntries(null)} />
           )}
@@ -360,7 +399,7 @@ export default function DeliveriesPage() {
 
       {/* ── Unconfirmed review ───────────────────────────────────── */}
       <Sheet open={unconfirmedOpen} onOpenChange={setUnconfirmedOpen}>
-        <SheetContent side="bottom">
+        <SheetContent side="bottom" className="lg:w-[480px]">
           <UnconfirmedReview onClose={() => setUnconfirmedOpen(false)} />
         </SheetContent>
       </Sheet>

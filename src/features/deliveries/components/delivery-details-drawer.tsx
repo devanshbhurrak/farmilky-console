@@ -472,12 +472,15 @@ export function DeliveryDetailsDrawer({
         }
         // If the collected amount exceeds the delivered value, attach the
         // remainder to the last chargeable entry so the full payment is saved.
+        // If no entry was chargeable (e.g. all marked failed/skipped), attach to the first entry
+        // so payment can still be collected as credit towards customer balance.
         if (paymentRemaining > 0) {
           const lastChargeable = [...groups].reverse().find((group) => group.entryTotal > 0);
-          if (lastChargeable) {
+          const targetGroup = lastChargeable ?? groups[0];
+          if (targetGroup) {
             paymentByEntry.set(
-              lastChargeable.e.id,
-              round2((paymentByEntry.get(lastChargeable.e.id) ?? 0) + paymentRemaining),
+              targetGroup.e.id,
+              round2((paymentByEntry.get(targetGroup.e.id) ?? 0) + paymentRemaining),
             );
           }
         }
@@ -579,7 +582,7 @@ export function DeliveryDetailsDrawer({
   ].filter((group) => group.slotItems.length > 0);
 
   return (
-    <div className="w-full max-w-full lg:w-[480px] h-[88dvh] lg:h-full flex flex-col min-h-0 overflow-hidden box-border">
+    <div className="w-full max-w-full lg:w-[540px] h-[88dvh] lg:h-full flex flex-col min-h-0 overflow-hidden box-border">
       <SheetHeader className="pb-2 shrink-0">
         <SheetTitle className="text-sm font-semibold">Delivery details & confirmation</SheetTitle>
       </SheetHeader>
@@ -602,8 +605,16 @@ export function DeliveryDetailsDrawer({
           )}
           {address && (
             <div className="mt-1 flex items-start gap-1.5 text-xs text-slate-600">
-              <MapPin className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
-              <span className="leading-relaxed">{address}</span>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-start gap-1.5 hover:text-primary hover:underline"
+                aria-label={`Open map for ${customerName}`}
+              >
+                <MapPin className="size-3.5 mt-0.5 shrink-0 text-slate-400 group-hover:text-primary" aria-hidden="true" />
+                <span className="leading-relaxed">{address}</span>
+              </a>
             </div>
           )}
           <div className="mt-2 flex items-center gap-2 text-[10px] font-medium text-slate-500">

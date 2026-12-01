@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, ChevronRight, Clock, Repeat, ShoppingCart } from 'lucide-react';
+import { ArrowUpRight, Clock, Repeat, ShoppingCart } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/data/status-badge';
@@ -87,8 +87,9 @@ export function RecentActivity({
                 <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
                   Latest Orders
                 </span>
-                <Link to="/orders" className="text-xs font-medium text-blue-600 hover:underline">
-                  View all
+                <Link to="/orders" className="inline-flex items-center gap-0.5 text-xs font-medium text-primary-600 hover:text-primary-700 transition-colors">
+                  <span>View all</span>
+                  <ArrowUpRight className="size-3" />
                 </Link>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -99,15 +100,15 @@ export function RecentActivity({
                     <Link
                       key={`order-${orderId}`}
                       to={o.id ? `/orders/${o.id}` : '/orders'}
-                      className="group flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 p-2.5 hover:bg-slate-100/70 transition-colors"
+                      className="group flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 sm:p-3 hover:bg-slate-100/70 transition-colors"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-blue-100 text-blue-700">
-                          <ShoppingCart className="size-3.5" />
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-100 text-blue-700">
+                          <ShoppingCart className="size-4" />
                         </span>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-semibold text-slate-900 group-hover:text-blue-600 truncate">
+                            <span className="text-xs font-semibold text-slate-900 group-hover:text-primary-600 truncate">
                               {o.id ? shortId(orderId) : 'Order'}
                             </span>
                             {st && <StatusBadge status={st} className="text-[9px] py-0 px-1.5 h-4" />}
@@ -118,7 +119,7 @@ export function RecentActivity({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0 text-right">
+                      <div className="flex items-center gap-2 shrink-0 text-right">
                         <div>
                           <p className="text-xs font-semibold text-slate-900">
                             {o.totalAmount != null ? formatCurrency(o.totalAmount) : '—'}
@@ -127,7 +128,7 @@ export function RecentActivity({
                             {o.createdAt ? formatDate(o.createdAt) : ''}
                           </p>
                         </div>
-                        <ChevronRight className="size-3.5 text-slate-300 group-hover:text-slate-600" />
+                        <ArrowUpRight className="size-3.5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-600" />
                       </div>
                     </Link>
                   );
@@ -143,8 +144,9 @@ export function RecentActivity({
                 <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
                   Latest Subscriptions
                 </span>
-                <Link to="/subscriptions" className="text-xs font-medium text-violet-600 hover:underline">
-                  View all
+                <Link to="/subscriptions" className="inline-flex items-center gap-0.5 text-xs font-medium text-primary-600 hover:text-primary-700 transition-colors">
+                  <span>View all</span>
+                  <ArrowUpRight className="size-3" />
                 </Link>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -154,15 +156,15 @@ export function RecentActivity({
                     <Link
                       key={`sub-${subId}`}
                       to={s.id ? `/subscriptions/${s.id}` : '/subscriptions'}
-                      className="group flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 p-2.5 hover:bg-slate-100/70 transition-colors"
+                      className="group flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 sm:p-3 hover:bg-slate-100/70 transition-colors"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-violet-100 text-violet-700">
-                          <Repeat className="size-3.5" />
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-violet-200 bg-violet-100 text-violet-700">
+                          <Repeat className="size-4" />
                         </span>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-semibold text-slate-900 group-hover:text-violet-600 truncate">
+                            <span className="text-xs font-semibold text-slate-900 group-hover:text-primary-600 truncate">
                               {s.id ? shortId(subId) : 'Subscription'}
                             </span>
                             {s.status && <StatusBadge status={s.status} className="text-[9px] py-0 px-1.5 h-4" />}
@@ -173,13 +175,13 @@ export function RecentActivity({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0 text-right">
+                      <div className="flex items-center gap-2 shrink-0 text-right">
                         <div>
                           <p className="text-[10px] text-slate-400">
                             {s.createdAt ? formatDate(s.createdAt) : ''}
                           </p>
                         </div>
-                        <ChevronRight className="size-3.5 text-slate-300 group-hover:text-slate-600" />
+                        <ArrowUpRight className="size-3.5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-600" />
                       </div>
                     </Link>
                   );
@@ -191,13 +193,13 @@ export function RecentActivity({
       </div>
 
       <div className="border-t border-slate-100 px-4 py-2.5 sm:px-5 flex items-center justify-between text-xs bg-slate-50/50 rounded-b-xl">
-        <Link to="/orders" className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900">
+        <Link to="/orders" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700 transition-colors">
           <span>All Orders</span>
-          <ArrowUpRight className="size-3" />
+          <ArrowUpRight className="size-3.5" />
         </Link>
-        <Link to="/subscriptions" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700">
+        <Link to="/subscriptions" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700 transition-colors">
           <span>All Subscriptions</span>
-          <ArrowUpRight className="size-3" />
+          <ArrowUpRight className="size-3.5" />
         </Link>
       </div>
     </Card>

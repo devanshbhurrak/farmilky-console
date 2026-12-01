@@ -90,6 +90,11 @@ export function DeliveryCard({
       <div className="flex min-w-0 items-start justify-between gap-2 mb-1">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-start gap-1.5">
+            {firstEntry.sequence != null && (
+              <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-bold text-slate-700 bg-slate-100 shrink-0">
+                #{firstEntry.sequence}
+              </Badge>
+            )}
             <h3 className="min-w-0 truncate text-sm font-semibold text-slate-900 leading-tight">{customerName}</h3>
             {phone && (
               <a
@@ -106,8 +111,17 @@ export function DeliveryCard({
           </div>
           {address && (
             <div className="mt-0.5 flex min-w-0 items-start gap-1 text-xs text-slate-600">
-              <MapPin className="size-3 mt-0.5 shrink-0" aria-hidden="true" />
-              <span className="truncate leading-relaxed">{address}</span>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="flex min-w-0 items-start gap-1 hover:text-primary hover:underline"
+                aria-label={`Open map for ${customerName}`}
+              >
+                <MapPin className="size-3 mt-0.5 shrink-0 text-slate-400 group-hover:text-primary" aria-hidden="true" />
+                <span className="truncate leading-relaxed">{address}</span>
+              </a>
             </div>
           )}
         </div>

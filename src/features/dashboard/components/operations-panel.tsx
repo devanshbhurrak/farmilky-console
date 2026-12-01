@@ -8,6 +8,7 @@ import type { TodayShiftSummary } from '@/types/supplier';
 interface DeliveryProgress {
   delivered: number;
   scheduled: number;
+  pending?: number;
 }
 
 export function OperationsPanel({
@@ -35,6 +36,9 @@ export function OperationsPanel({
 
   const done = Math.max(0, Number(deliveryStats?.delivered ?? 0));
   const total = Math.max(0, Number(deliveryStats?.scheduled ?? 0));
+  const pending = deliveryStats?.pending !== undefined
+    ? Math.max(0, Number(deliveryStats.pending))
+    : Math.max(0, total - done);
   const deliveryPct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
 
   const morning = shift?.morning ?? { confirmed: 0, total: 0, qty: 0, amount: 0 };
@@ -55,12 +59,12 @@ export function OperationsPanel({
           <span className="flex size-2 rounded-full bg-emerald-500 animate-pulse" title="Live status" />
         </CardHeader>
 
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-3">
           {/* Deliveries Section */}
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 sm:p-3.5">
             <div className="flex items-center justify-between text-xs sm:text-sm">
               <div className="flex items-center gap-2">
-                <span className="flex size-6 items-center justify-center rounded-md bg-blue-100 text-blue-700">
+                <span className="flex size-7 items-center justify-center rounded-lg border border-blue-200 bg-blue-100 text-blue-700">
                   <Truck className="size-3.5" />
                 </span>
                 <span className="font-medium text-slate-700">Deliveries Completed</span>
@@ -71,27 +75,27 @@ export function OperationsPanel({
               </span>
             </div>
 
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/70">
+            <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-slate-200/70">
               <div
                 className="h-full rounded-full bg-blue-600 transition-all duration-300"
                 style={{ width: `${deliveryPct}%` }}
               />
             </div>
 
-            <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-              <span>{total - done > 0 ? `${total - done} pending outcome` : 'All deliveries completed'}</span>
-              <Link to="/deliveries" className="inline-flex items-center gap-0.5 text-blue-600 font-medium hover:underline">
+            <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-500">
+              <span>{pending > 0 ? `${pending} pending outcome` : 'All deliveries completed'}</span>
+              <Link to="/deliveries" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700 transition-colors">
                 <span>Dispatch Board</span>
-                <ArrowUpRight className="size-3" />
+                <ArrowUpRight className="size-3.5" />
               </Link>
             </div>
           </div>
 
           {/* Milk Collection Section */}
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 sm:p-3.5">
             <div className="flex items-center justify-between text-xs sm:text-sm">
               <div className="flex items-center gap-2">
-                <span className="flex size-6 items-center justify-center rounded-md bg-emerald-100 text-emerald-700">
+                <span className="flex size-7 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-100 text-emerald-700">
                   <Milk className="size-3.5" />
                 </span>
                 <span className="font-medium text-slate-700">Milk Collected</span>
@@ -104,7 +108,7 @@ export function OperationsPanel({
               </span>
             </div>
 
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/70">
+            <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-slate-200/70">
               <div
                 className="h-full rounded-full bg-emerald-600 transition-all duration-300"
                 style={{ width: `${shiftPct}%` }}
@@ -122,9 +126,9 @@ export function OperationsPanel({
                   Evening: <strong>{formatNumber(evening.qty)} L</strong> ({evening.confirmed}/{evening.total})
                 </span>
               </div>
-              <Link to="/milk-collections" className="inline-flex items-center gap-0.5 text-emerald-600 font-medium hover:underline shrink-0">
+              <Link to="/milk-collections" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700 transition-colors shrink-0">
                 <span>Collections</span>
-                <ArrowUpRight className="size-3" />
+                <ArrowUpRight className="size-3.5" />
               </Link>
             </div>
           </div>
@@ -133,9 +137,9 @@ export function OperationsPanel({
 
       <div className="border-t border-slate-100 px-4 py-2.5 sm:px-5 flex items-center justify-between text-xs bg-slate-50/50 rounded-b-xl">
         <span className="text-slate-500">Updated today</span>
-        <Link to="/manifests" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700">
+        <Link to="/manifests" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700 transition-colors">
           <span>View Manifests</span>
-          <ArrowUpRight className="size-3" />
+          <ArrowUpRight className="size-3.5" />
         </Link>
       </div>
     </Card>
