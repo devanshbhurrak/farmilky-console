@@ -37,6 +37,7 @@ const ReturnsPage = lazy(() => import('@/features/returns/returns-page'));
 const HolidaysPage = lazy(() => import('@/features/holidays/holidays-page'));
 const ContactMessagesPage = lazy(() => import('@/features/contact/contact-messages-page'));
 const PermissionsPage = lazy(() => import('@/features/permissions/permissions-page'));
+const WhatsAppPage = lazy(() => import('@/features/whatsapp/whatsapp-page'));
 
 export function AppRoutes() {
   return (
@@ -75,6 +76,7 @@ export function AppRoutes() {
               <Route path="suppliers/:id" element={<SupplierDetailPage />} />
               <Route path="milk-collections" element={<MilkCollectionsPage />} />
               <Route path="permissions" element={<PermissionsPage />} />
+              <Route path="whatsapp" element={<WhatsAppPage />} />
             </Route>
 
             {/* Permission-gated delivery routes */}

@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  MessageCircle,
   ShoppingCart,
   Repeat,
   Users,
@@ -65,6 +66,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Holidays', path: '/holidays', icon: CalendarOff, adminOnly: true, group: 'support' },
   { label: 'Messages', path: '/messages', icon: Mail, adminOnly: true, group: 'support' },
   { label: 'Permissions', path: '/permissions', icon: KeyRound, adminOnly: true, group: 'admin' },
+  { label: 'WhatsApp', path: '/whatsapp', icon: MessageCircle, adminOnly: true, group: 'admin' },
 ];
 
 export const BOTTOM_NAV_FALLBACK: NavItem[] = NAV_ITEMS.filter((i) => i.bottomNav);
