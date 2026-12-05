@@ -55,7 +55,7 @@ export function useGenerateBulk() {
 export function useRegenerateInvoice() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => invoicesApi.regenerate(id),
+    mutationFn: ({ id, notes }: { id: string; notes?: string }) => invoicesApi.regenerate(id, notes),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all() });
       toast.success('Invoice regenerated');

@@ -679,6 +679,52 @@ export default function MilkCollectionsPage() {
 
   const isToday = selectedDate === todayStr();
 
+  // ─── Confirm helpers ───────────────────────────────────────────────────────
+  const mergeConfirmedCollection = useCallback(
+    (
+      existing: CollectionItem,
+      returned: Record<string, unknown> | null,
+      fallbackQty: number,
+      fallbackRate: number,
+    ): CollectionItem => {
+      const returnedCol = (returned?.collection || returned || {}) as Record<string, unknown>;
+      const txn = (returned?.txn && typeof returned.txn === 'object' ? returned.txn : null) as Record<
+        string,
+        unknown
+      > | null;
+
+      // Backend confirm returns unpopulated supplierId string; preserve existing populated supplier object.
+      const supplierId =
+        returnedCol.supplierId && typeof returnedCol.supplierId === 'object'
+          ? returnedCol.supplierId
+          : existing.supplierId;
+
+      const actualQty = returnedCol.actualQty != null ? Number(returnedCol.actualQty) : fallbackQty;
+      const ratePerLiter = returnedCol.ratePerLiter != null ? Number(returnedCol.ratePerLiter) : fallbackRate;
+      const computedAmount = Math.round(actualQty * ratePerLiter * 100) / 100;
+      const totalAmount =
+        txn?.amount != null
+          ? Number(txn.amount)
+          : returnedCol.totalAmount != null
+            ? Number(returnedCol.totalAmount)
+            : returnedCol.amount != null
+              ? Number(returnedCol.amount)
+              : computedAmount;
+
+      return normalizeCollection({
+        ...existing,
+        ...returnedCol,
+        supplierId,
+        actualQty,
+        ratePerLiter,
+        totalAmount,
+        amount: totalAmount,
+        status: 'confirmed',
+      });
+    },
+    [],
+  );
+
   // ─── Confirm single ────────────────────────────────────────────────────────
   const handleConfirmOne = useCallback(
     async (collection: CollectionItem) => {
@@ -695,10 +741,34 @@ export default function MilkCollectionsPage() {
         return;
       }
 
+      const fatContent = edit.fatContent !== '' ? parseFloat(edit.fatContent) : NaN;
+      const snf = edit.snf !== '' ? parseFloat(edit.snf) : NaN;
+      const optimisticAmount = Math.round(actualQty * ratePerLiter * 100) / 100;
+
       setConfirmingId(collection._id);
+      setCollections((prev) =>
+        prev.map((c) =>
+          c._id === collection._id
+            ? {
+                ...c,
+                actualQty,
+                ratePerLiter,
+                fatContent: Number.isFinite(fatContent) ? fatContent : c.fatContent,
+                snf: Number.isFinite(snf) ? snf : c.snf,
+                totalAmount: optimisticAmount,
+                amount: optimisticAmount,
+                status: 'confirmed',
+              }
+            : c,
+        ),
+      );
+      setEdits((prev) => {
+        const next = { ...prev };
+        delete next[collection._id];
+        return next;
+      });
+
       try {
-        const fatContent = edit.fatContent !== '' ? parseFloat(edit.fatContent) : NaN;
-        const snf = edit.snf !== '' ? parseFloat(edit.snf) : NaN;
         const payload = {
           actualQty,
           ratePerLiter,
@@ -707,18 +777,9 @@ export default function MilkCollectionsPage() {
         };
         const res = await api.post<unknown>(`/api/milk-collections/${collection._id}/confirm`, payload);
         const returned = unwrapData<Record<string, unknown> | null>(res as { data?: Record<string, unknown> | null });
-        const returnedCol = (returned?.collection || returned || {}) as Record<string, unknown>;
-        const normalized = normalizeCollection({ ...collection, ...returnedCol, status: 'confirmed' });
+        const confirmed = mergeConfirmedCollection(collection, returned, actualQty, ratePerLiter);
 
-        setCollections((prev) =>
-          prev.map((c) => (c._id === collection._id ? { ...c, ...normalized, status: 'confirmed' } : c)),
-        );
-        setEdits((prev) => {
-          const next = { ...prev };
-          delete next[collection._id];
-          return next;
-        });
-
+        setCollections((prev) => prev.map((c) => (c._id === collection._id ? confirmed : c)));
         toast.success(`${collection.supplierId?.name || 'Entry'} (${collection.session}) confirmed.`);
 
         // Auto-focus next pending row
@@ -731,13 +792,15 @@ export default function MilkCollectionsPage() {
           }, 50);
         }
       } catch (err: unknown) {
+        setCollections((prev) => prev.map((c) => (c._id === collection._id ? collection : c)));
+        setEdits((prev) => ({ ...prev, [collection._id]: edit }));
         const msg = err instanceof Error ? err.message : 'Failed to confirm.';
         toast.error(msg);
       } finally {
         setConfirmingId(null);
       }
     },
-    [edits, filtered],
+    [edits, filtered, mergeConfirmedCollection],
   );
 
   // ─── No Supply shortcut ────────────────────────────────────────────────────
@@ -747,33 +810,46 @@ export default function MilkCollectionsPage() {
       const ratePerLiter = parseFloat(edit.ratePerLiter) || collection.ratePerLiter || 0;
 
       setConfirmingId(collection._id);
+      setCollections((prev) =>
+        prev.map((c) =>
+          c._id === collection._id
+            ? {
+                ...c,
+                actualQty: 0,
+                ratePerLiter,
+                totalAmount: 0,
+                amount: 0,
+                status: 'confirmed',
+              }
+            : c,
+        ),
+      );
+      setEdits((prev) => {
+        const next = { ...prev };
+        delete next[collection._id];
+        return next;
+      });
+
       try {
         const res = await api.post<unknown>(`/api/milk-collections/${collection._id}/confirm`, {
           actualQty: 0,
           ratePerLiter,
         });
         const returned = unwrapData<Record<string, unknown> | null>(res as { data?: Record<string, unknown> | null });
-        const returnedCol = (returned?.collection || returned || {}) as Record<string, unknown>;
-        const normalized = normalizeCollection({ ...collection, ...returnedCol, status: 'confirmed' });
+        const confirmed = mergeConfirmedCollection(collection, returned, 0, ratePerLiter);
 
-        setCollections((prev) =>
-          prev.map((c) => (c._id === collection._id ? { ...c, ...normalized, status: 'confirmed' } : c)),
-        );
-        setEdits((prev) => {
-          const next = { ...prev };
-          delete next[collection._id];
-          return next;
-        });
-
+        setCollections((prev) => prev.map((c) => (c._id === collection._id ? confirmed : c)));
         toast.success(`${collection.supplierId?.name || 'Entry'} — No Supply recorded.`);
       } catch (err: unknown) {
+        setCollections((prev) => prev.map((c) => (c._id === collection._id ? collection : c)));
+        setEdits((prev) => ({ ...prev, [collection._id]: edit }));
         const msg = err instanceof Error ? err.message : 'Failed to record no supply.';
         toast.error(msg);
       } finally {
         setConfirmingId(null);
       }
     },
-    [edits],
+    [edits, mergeConfirmedCollection],
   );
 
   // ─── Keyboard navigation on inputs ────────────────────────────────────────

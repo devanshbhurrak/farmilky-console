@@ -1,12 +1,15 @@
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { FormField } from '@/components/form/form-field';
-import { getErrorMessage } from '@/lib/utils';
+import { cn, getErrorMessage } from '@/lib/utils';
 import { bulkGenerateSchema, type BulkGenerateInput } from '../schemas';
 import { useGenerateBulk } from '../hooks';
 
@@ -24,22 +27,38 @@ export function BulkGenerateDialog({
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
 }) {
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const now = new Date();
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<BulkGenerateInput>({
     resolver: zodResolver(bulkGenerateSchema) as unknown as Resolver<BulkGenerateInput>,
-    defaultValues: { month: now.getMonth() + 1, year: now.getFullYear() },
+    defaultValues: {
+      month: now.getMonth() + 1,
+      year: now.getFullYear(),
+      force: false,
+      isEarlyBilling: false,
+      billingCutoffDate: '',
+    },
   });
 
+  const isEarlyBilling = watch('isEarlyBilling');
   const generateBulk = useGenerateBulk();
   const years = [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1];
 
   const onSubmit = (values: BulkGenerateInput) => {
     generateBulk.mutate(
-      { month: Number(values.month), year: Number(values.year) },
+      {
+        month: Number(values.month),
+        year: Number(values.year),
+        force: values.force || undefined,
+        isEarlyBilling: values.isEarlyBilling || undefined,
+        billingCutoffDate:
+          values.isEarlyBilling && values.billingCutoffDate ? values.billingCutoffDate : undefined,
+      },
       {
         onSuccess: () => {
           onOpenChange(false);
@@ -77,9 +96,46 @@ export function BulkGenerateDialog({
               </Select>
             </FormField>
           </div>
+
+          <div className="border-t border-slate-100 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="flex w-full items-center justify-between py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+            >
+              <span>Advanced options</span>
+              <ChevronDown className={cn('size-4 transition-transform', showAdvanced && 'rotate-180')} />
+            </button>
+            {showAdvanced ? (
+              <div className="mt-3 flex flex-col gap-3 rounded-lg bg-slate-50 p-3">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="size-4 rounded border-slate-300"
+                    {...register('force')}
+                  />
+                  <span>Force regenerate existing invoices</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="size-4 rounded border-slate-300"
+                    {...register('isEarlyBilling')}
+                  />
+                  <span>Early billing (partial month)</span>
+                </label>
+                {isEarlyBilling ? (
+                  <FormField label="Billing cutoff date" error={errors.billingCutoffDate?.message}>
+                    <Input type="date" {...register('billingCutoffDate')} className="min-h-10 bg-white" />
+                  </FormField>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
           <p className="text-xs text-slate-500">
             Generates invoices for all eligible customers for the selected billing month. Already-generated
-            invoices are skipped (idempotent).
+            invoices are skipped unless force regenerate is enabled.
           </p>
         </form>
       </DialogBody>

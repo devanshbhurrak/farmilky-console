@@ -9,11 +9,18 @@ import type { PaginatedResponse } from '@/types/common';
 export interface GenerateInvoiceInput {
   month: number;
   year: number;
+  force?: boolean;
+  isEarlyBilling?: boolean;
+  billingCutoffDate?: string;
+  notes?: string;
 }
 
 export interface BulkGenerateInput {
   month: number;
   year: number;
+  force?: boolean;
+  isEarlyBilling?: boolean;
+  billingCutoffDate?: string;
 }
 
 export const invoicesApi = {
@@ -40,8 +47,11 @@ export const invoicesApi = {
       idempotent: true,
     }),
 
-  regenerate: (id: string) =>
-    api.post<{ success: boolean; data: Invoice }>(`/api/invoices/admin/${id}/regenerate`),
+  regenerate: (id: string, notes?: string) =>
+    api.post<{ success: boolean; data: Invoice }>(
+      `/api/invoices/admin/${id}/regenerate`,
+      notes ? { notes } : undefined,
+    ),
 
   updateStatus: (id: string, status: string, extra?: Record<string, unknown>) =>
     api.patch<{ success: boolean; data: Invoice }>(`/api/invoices/admin/${id}/status`, {
