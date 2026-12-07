@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/data/status-badge';
@@ -7,8 +7,14 @@ import type { Invoice } from '@/types/invoice';
 
 export function InvoiceLineItems({ invoice }: { invoice: Invoice }) {
   const [expanded, setExpanded] = useState(false);
+  const [entryFilter, setEntryFilter] = useState<'all' | 'debit' | 'credit'>('all');
   const lineItems = invoice.lineItems ?? [];
   const productSummary = invoice.productSummary ?? [];
+
+  const filteredLineItems = useMemo(() => {
+    if (entryFilter === 'all') return lineItems;
+    return lineItems.filter((item) => String(item.entryType ?? 'debit').toLowerCase() === entryFilter);
+  }, [lineItems, entryFilter]);
 
   const summaryRows: { label: string; value: number; tone?: 'positive' | 'neutral' }[] = [
     { label: 'Previous balance', value: Number(invoice.previousBalance ?? 0), tone: 'neutral' },
@@ -111,29 +117,54 @@ export function InvoiceLineItems({ invoice }: { invoice: Invoice }) {
               <ChevronDown className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
             </button>
             {expanded ? (
-              <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full min-w-140 border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50">
-                      <th className="px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase">
-                        Date
-                      </th>
-                      <th className="px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase">
-                        Description
-                      </th>
-                      <th className="px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase">
-                        Qty
-                      </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium tracking-wide text-slate-500 uppercase">
-                        Amount
-                      </th>
-                      <th className="px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase">
-                        Type
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lineItems.map((item, i) => (
+              <div className="mt-2 flex flex-col gap-2">
+                <div className="flex items-center gap-1.5">
+                  {(['all', 'debit', 'credit'] as const).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setEntryFilter(type)}
+                      className={cn(
+                        'h-7 rounded-full border px-2.5 text-xs font-medium capitalize transition-colors',
+                        entryFilter === type
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+                      )}
+                    >
+                      {type === 'all' ? `All (${lineItems.length})` : `${type}s`}
+                    </button>
+                  ))}
+                </div>
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full min-w-140 border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50">
+                        <th className="px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase">
+                          Date
+                        </th>
+                        <th className="px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase">
+                          Description
+                        </th>
+                        <th className="px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase">
+                          Qty
+                        </th>
+                        <th className="px-4 py-2 text-right text-xs font-medium tracking-wide text-slate-500 uppercase">
+                          Amount
+                        </th>
+                        <th className="px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase">
+                          Type
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredLineItems.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-6 text-center text-xs text-slate-500">
+                            No {entryFilter} entries found.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredLineItems.map((item, i) => (
                       <tr key={String(item.id ?? i)} className="border-b border-slate-100 last:border-0">
                         <td className="px-4 py-2 tabular-nums text-slate-600">
                           {formatDate(item.date)}
@@ -159,9 +190,11 @@ export function InvoiceLineItems({ invoice }: { invoice: Invoice }) {
                           <StatusBadge status={String(item.entryType ?? 'debit')} />
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
+                        ))
+                      )}
+                    </tbody>
                 </table>
+              </div>
               </div>
             ) : null}
           </div>

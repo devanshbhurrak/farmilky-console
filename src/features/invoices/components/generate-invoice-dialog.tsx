@@ -81,8 +81,9 @@ export function GenerateInvoiceDialog({
       },
       {
         onSuccess: (res) => {
-          const data = (res as { data?: { id?: string; _id?: string } }).data;
-          const id = data && typeof data === 'object' ? String(data.id ?? data._id ?? '') : '';
+          const data = (res as { data?: { id?: string; _id?: string; invoice?: { id?: string; _id?: string } } }).data;
+          const target = data?.invoice ?? data;
+          const id = target && typeof target === 'object' ? String(target.id ?? target._id ?? '') : '';
           onOpenChange(false);
           onSuccess?.(id);
         },

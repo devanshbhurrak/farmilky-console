@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Calendar, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calendar, RefreshCw, Zap } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -20,6 +20,7 @@ import { useDeliveryBoard } from './hooks';
 import { DeliveryCard } from './components/delivery-card';
 import { DeliveryDetailsDrawer } from './components/delivery-details-drawer';
 import { DeliveryFilters } from './components/delivery-filters';
+import { InstantDeliverySheet } from './components/instant-delivery-sheet';
 
 export default function DeliveriesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -33,6 +34,7 @@ export default function DeliveriesPage() {
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [drawerEntries, setDrawerEntries] = useState<DeliveryBoardEntry[] | null>(null);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [instantOpen, setInstantOpen] = useState(false);
 
   const debouncedSearch = useDebounce(search, 300);
 
@@ -305,6 +307,15 @@ export default function DeliveriesPage() {
         </div>
 
         <div className="flex items-center justify-between sm:justify-end gap-2">
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setInstantOpen(true)}
+            className="gap-1.5"
+          >
+            <Zap className="size-3.5" aria-hidden />
+            Instant Delivery
+          </Button>
           <span className="text-xs text-slate-500 hidden sm:inline">
             {groups.length} {groups.length === 1 ? 'customer' : 'customers'}
           </span>
@@ -360,6 +371,13 @@ export default function DeliveriesPage() {
           handleDateChange(e.target.value);
         }}
         hidden
+      />
+
+      <InstantDeliverySheet
+        open={instantOpen}
+        onOpenChange={setInstantOpen}
+        defaultDate={date}
+        defaultSlot={slot === 'morning' || slot === 'evening' ? slot : undefined}
       />
 
       {/* ── Delivery details drawer (bottom sheet on mobile, slide-over / sheet on desktop) ─────── */}

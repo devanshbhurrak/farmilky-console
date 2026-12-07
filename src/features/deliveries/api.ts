@@ -118,6 +118,37 @@ export interface InstantDeliveryRequest {
   subscriptionId?: string;
 }
 
+export interface RecordInstantDeliveryRequest {
+  customerId?: string;
+  newCustomer?: {
+    name: string;
+    phone?: string;
+    address?: string;
+    assignedAreaId?: string;
+  };
+  deliveryDate: string;
+  deliverySlot?: 'morning' | 'evening' | null;
+  items: Array<{
+    productId: string;
+    variantId?: string | null;
+    productName: string;
+    variantLabel?: string | null;
+    unit?: string | null;
+    quantity: number;
+    unitPrice: number;
+    deliveredQuantity?: number;
+    status?: 'delivered';
+  }>;
+  paymentMode?: 'pay_at_delivery' | 'subscription_ledger' | 'prepaid' | null;
+  notes?: string | null;
+  idempotencyKey?: string | null;
+  paymentReceived?: {
+    amount: number;
+    paymentMethod: string;
+    paymentRef?: string | null;
+  } | null;
+}
+
 export const deliveriesApi = {
   board: (params: DeliveryBoardParams = {}) =>
     api.get<unknown>('/api/subscriptions/admin/delivery-board', {
@@ -136,6 +167,9 @@ export const deliveriesApi = {
 
   recordDeliveryOutcome: (data: RecordDeliveryOutcomeRequest) =>
     api.post<unknown>('/api/deliveries/admin/outcome', data, { idempotent: true }),
+
+  recordInstantDelivery: (data: RecordInstantDeliveryRequest) =>
+    api.post<unknown>('/api/deliveries/admin/instant', data, { idempotent: true }),
 
   correctDelivery: (id: string, data: CorrectDeliveryRequest) =>
     api.patch<unknown>(`/api/deliveries/admin/${id}/correct`, data),

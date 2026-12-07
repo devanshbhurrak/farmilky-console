@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,10 +21,14 @@ const MONTHS = [
 export function BulkGenerateDialog({
   open,
   onOpenChange,
+  defaultMonth,
+  defaultYear,
   onSuccess,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  defaultMonth?: number;
+  defaultYear?: number;
   onSuccess?: () => void;
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -32,18 +36,32 @@ export function BulkGenerateDialog({
   const {
     register,
     handleSubmit,
+    reset,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<BulkGenerateInput>({
     resolver: zodResolver(bulkGenerateSchema) as unknown as Resolver<BulkGenerateInput>,
     defaultValues: {
-      month: now.getMonth() + 1,
-      year: now.getFullYear(),
+      month: defaultMonth ?? now.getMonth() + 1,
+      year: defaultYear ?? now.getFullYear(),
       force: false,
       isEarlyBilling: false,
       billingCutoffDate: '',
     },
   });
+
+  useEffect(() => {
+    if (open) {
+      reset({
+        month: defaultMonth ?? now.getMonth() + 1,
+        year: defaultYear ?? now.getFullYear(),
+        force: false,
+        isEarlyBilling: false,
+        billingCutoffDate: '',
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, defaultMonth, defaultYear, reset]);
 
   const isEarlyBilling = watch('isEarlyBilling');
   const generateBulk = useGenerateBulk();

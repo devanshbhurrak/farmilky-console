@@ -2,16 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   FileText,
   Layers,
   MessageSquare,
   Plus,
   Receipt,
+  Wallet,
 } from 'lucide-react';
 import { useRegisterHeaderAction } from '@/components/layout/header-action-context';
 import { DataTable, type Column } from '@/components/data/data-table';
+import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { SearchInput } from '@/components/data/search-input';
 import { StatusBadge } from '@/components/data/status-badge';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +24,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { cn, formatCurrency, formatDate, getErrorMessage, getId } from '@/lib/utils';
 import { INVOICE_STATUSES, type Invoice } from '@/types/invoice';
 import { invoicesApi } from './api';
-import { useInvoices, useSendWhatsapp } from './hooks';
+import { useInvoices, useSendWhatsapp, useUpdateInvoiceStatus } from './hooks';
 import { InvoiceCard, customerLabel, customerPhone, periodLabel } from './components/invoice-table';
 import { GenerateInvoiceDialog } from './components/generate-invoice-dialog';
 import { BulkGenerateDialog } from './components/bulk-generate-dialog';
@@ -156,35 +160,66 @@ function SummaryStrip({ invoices, total }: { invoices: Invoice[]; total: number 
   const stats = useMemo(() => {
     let totalDue = 0;
     let paidCount = 0;
+    let paidAmount = 0;
     let pendingCount = 0;
+    let pendingAmount = 0;
     for (const inv of invoices) {
-      totalDue += Number(inv.netAmountDue ?? 0);
+      const due = Number(inv.netAmountDue ?? 0);
       const st = String(inv.status);
-      if (st === 'paid') paidCount += 1;
-      else if (st !== 'void' && st !== 'cancelled') pendingCount += 1;
+      if (st === 'void' || st === 'cancelled') continue;
+      totalDue += due;
+      if (st === 'paid') {
+        paidCount += 1;
+        paidAmount += Number(inv.totalPayments ?? inv.totalCharges ?? 0);
+      } else {
+        pendingCount += 1;
+        pendingAmount += due;
+      }
     }
-    return { totalDue, paidCount, pendingCount };
+    return { totalDue, paidCount, paidAmount, pendingCount, pendingAmount };
   }, [invoices]);
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <p className="text-xs font-medium text-slate-500">Invoices</p>
-        <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{total}</p>
+      <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <div>
+          <p className="text-xs font-medium text-slate-500">Invoices</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{total}</p>
+        </div>
+        <span className="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-600">
+          <Receipt className="size-4" />
+        </span>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <p className="text-xs font-medium text-slate-500">Page net due</p>
-        <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
-          {formatCurrency(stats.totalDue)}
-        </p>
+      <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <div>
+          <p className="text-xs font-medium text-slate-500">Net due (page)</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+            {formatCurrency(stats.totalDue)}
+          </p>
+        </div>
+        <span className="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-600">
+          <Wallet className="size-4" />
+        </span>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <p className="text-xs font-medium text-slate-500">Paid (page)</p>
-        <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-700">{stats.paidCount}</p>
+      <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <div>
+          <p className="text-xs font-medium text-slate-500">Paid (page)</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-700">{stats.paidCount}</p>
+          <p className="text-[11px] tabular-nums text-slate-500">{formatCurrency(stats.paidAmount)}</p>
+        </div>
+        <span className="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
+          <CheckCircle2 className="size-4" />
+        </span>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <p className="text-xs font-medium text-slate-500">Open / Overdue (page)</p>
-        <p className="mt-1 text-lg font-semibold tabular-nums text-amber-700">{stats.pendingCount}</p>
+      <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <div>
+          <p className="text-xs font-medium text-slate-500">Open / Overdue</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-amber-700">{stats.pendingCount}</p>
+          <p className="text-[11px] tabular-nums text-slate-500">{formatCurrency(stats.pendingAmount)}</p>
+        </div>
+        <span className="grid size-8 place-items-center rounded-lg bg-amber-50 text-amber-600">
+          <Clock className="size-4" />
+        </span>
       </div>
     </div>
   );
@@ -207,7 +242,9 @@ export default function InvoicesPage() {
 
   const [generateOpen, setGenerateOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [markPaidTarget, setMarkPaidTarget] = useState<Invoice | null>(null);
   const sendWhatsapp = useSendWhatsapp();
+  const updateStatus = useUpdateInvoiceStatus();
 
   const updateParams = (changes: Record<string, string>, keepPage = false) => {
     const next = new URLSearchParams(searchParams);
@@ -315,8 +352,24 @@ export default function InvoicesPage() {
         header: '',
         cell: (inv) => {
           const id = getId(inv);
+          const st = String(inv.status);
+          const isTerminal = st === 'void' || st === 'cancelled';
+          const canMarkPaid = !isTerminal && st !== 'paid';
           return (
             <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+              {canMarkPaid ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="size-8 p-0 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
+                  title="Mark as paid"
+                  aria-label={`Mark ${inv.invoiceNumber} as paid`}
+                  onClick={() => setMarkPaidTarget(inv)}
+                >
+                  <CheckCircle2 className="size-4" />
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="ghost"
@@ -335,7 +388,7 @@ export default function InvoicesPage() {
                 className="size-8 p-0 text-slate-500 hover:text-slate-900"
                 title="Send via WhatsApp"
                 aria-label={`Send ${inv.invoiceNumber} via WhatsApp`}
-                disabled={sendWhatsapp.isPending || String(inv.status) === 'void'}
+                disabled={sendWhatsapp.isPending || isTerminal}
                 onClick={() => sendWhatsapp.mutate(id)}
               >
                 <MessageSquare className="size-4" />
@@ -420,7 +473,12 @@ export default function InvoicesPage() {
         emptyActionLabel={hasFilters ? 'Clear filters' : 'Generate invoice'}
         onEmptyAction={hasFilters ? clearFilters : () => setGenerateOpen(true)}
         renderCard={(inv) => (
-          <InvoiceCard invoice={inv} onClick={() => navigate(`/invoices/${getId(inv)}`)} />
+          <InvoiceCard
+            invoice={inv}
+            onClick={() => navigate(`/invoices/${getId(inv)}`)}
+            onSendWhatsapp={(id) => sendWhatsapp.mutate(id)}
+            sendingWhatsapp={sendWhatsapp.isPending}
+          />
         )}
         page={page}
         totalPages={totalPages}
@@ -435,7 +493,34 @@ export default function InvoicesPage() {
           if (id) navigate(`/invoices/${id}`);
         }}
       />
-      <BulkGenerateDialog open={bulkOpen} onOpenChange={setBulkOpen} />
+      <BulkGenerateDialog
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
+        defaultMonth={month}
+        defaultYear={year}
+      />
+      <ConfirmDialog
+        open={Boolean(markPaidTarget)}
+        onOpenChange={(open) => {
+          if (!open) setMarkPaidTarget(null);
+        }}
+        title="Mark invoice as paid?"
+        description={
+          markPaidTarget
+            ? `This will mark ${markPaidTarget.invoiceNumber} (${formatCurrency(markPaidTarget.netAmountDue)}) as paid.`
+            : ''
+        }
+        confirmLabel="Mark paid"
+        danger={false}
+        loading={updateStatus.isPending}
+        onConfirm={() => {
+          if (!markPaidTarget) return;
+          updateStatus.mutate(
+            { id: getId(markPaidTarget), status: 'paid' },
+            { onSuccess: () => setMarkPaidTarget(null) },
+          );
+        }}
+      />
     </div>
   );
 }

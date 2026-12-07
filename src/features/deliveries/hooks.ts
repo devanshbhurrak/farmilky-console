@@ -6,7 +6,7 @@ import { queryKeys } from '@/lib/query-keys';
 import { getErrorMessage } from '@/lib/utils';
 import type { DeliveryBoardEntry } from '@/types/delivery';
 import { deliveriesApi } from './api';
-import type { DeliveryBoardParams, RecordDeliveryOutcomeRequest } from './api';
+import type { DeliveryBoardParams, RecordDeliveryOutcomeRequest, RecordInstantDeliveryRequest } from './api';
 import type { DeliveryOutcomeInput, ExtraProductsInput } from './schemas';
 import type { DeliverySessionState } from '@/types/delivery';
 
@@ -264,4 +264,21 @@ export function useDeliveryBoardSSE(enabled: boolean): void {
       }
     };
   }, [enabled, queryClient]);
+}
+
+export function useRecordInstantDelivery() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: RecordInstantDeliveryRequest) =>
+      deliveriesApi.recordInstantDelivery(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.deliveries.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.products.all() });
+      toast.success('Instant delivery recorded');
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
 }

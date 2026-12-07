@@ -1,4 +1,11 @@
-export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'partially_paid' | 'overdue' | 'cancelled' | 'void';
+export type InvoiceStatus =
+  | 'draft'
+  | 'sent'
+  | 'paid'
+  | 'partially_paid'
+  | 'overdue'
+  | 'cancelled'
+  | 'void';
 
 export interface InvoiceLineItem {
   id?: string;
@@ -23,11 +30,22 @@ export interface InvoiceProductSummary {
   rateBreakdown?: string | null;
 }
 
+export interface InvoiceCustomer {
+  id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  accountBalance?: number | string | null;
+}
+
 export interface Invoice {
   id: string;
   invoiceNumber: string;
-  userId: string | { id: string; name: string; phone?: string | null; email?: string | null };
+  userId: string | InvoiceCustomer;
+  customer?: InvoiceCustomer | null;
   customerName?: string;
+  billingMonth?: number;
+  billingYear?: number;
   billingPeriod?: { month: number; year: number };
   previousBalance?: number;
   totalCharges: number;
@@ -41,8 +59,16 @@ export interface Invoice {
   productSummary?: InvoiceProductSummary[];
   billDate?: string | null;
   sentDate?: string | null;
+  sentAt?: string | null;
+  sentVia?: string | null;
   paidDate?: string | null;
+  paidAt?: string | null;
+  voidReason?: string | null;
+  notes?: string | null;
+  billingCutoffDate?: string | null;
+  generatedBy?: string | null;
   replacedByInvoice?: string | null;
+  replacedInvoiceId?: string | null;
   isEarlyBilling?: boolean;
   createdAt: string;
 }
@@ -59,4 +85,12 @@ export interface InvoiceListParams {
   to?: string;
 }
 
-export const INVOICE_STATUSES: InvoiceStatus[] = ['draft', 'sent', 'paid', 'partially_paid', 'overdue', 'cancelled', 'void'];
+export const INVOICE_STATUSES: InvoiceStatus[] = [
+  'draft',
+  'sent',
+  'paid',
+  'partially_paid',
+  'overdue',
+  'cancelled',
+  'void',
+];
