@@ -1,9 +1,26 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { StatusBadge } from '@/components/data/status-badge';
 import { cn, formatCurrency, formatDate } from '@/lib/utils';
-import type { Invoice } from '@/types/invoice';
+import type { Invoice, InvoiceLineItem } from '@/types/invoice';
+
+function formatLineDescription(item: InvoiceLineItem): string {
+  const raw = (item.description ?? '').trim();
+  if (/^reversal\s+of\s+/i.test(raw)) {
+    const qty = item.quantity != null ? `${item.quantity}${item.unit ? ` ${item.unit}` : ''}` : '';
+    if (item.productName) {
+      return qty ? `Payment reversal for ${item.productName} (${qty})` : `Payment reversal for ${item.productName}`;
+    }
+    return 'Payment received';
+  }
+  if (/subscription\s+delivery/i.test(raw)) {
+    return raw
+      .replace(/\s*(?:-|–|on|at)?\s*\d{4}-\d{2}-\d{2}\s*$/i, '')
+      .replace(/\s*(?:-|–|on|at)?\s*\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}\s*$/i, '')
+      .trim();
+  }
+  return raw || '—';
+}
 
 export function InvoiceLineItems({ invoice }: { invoice: Invoice }) {
   const [expanded, setExpanded] = useState(false);
@@ -113,7 +130,7 @@ export function InvoiceLineItems({ invoice }: { invoice: Invoice }) {
               aria-expanded={expanded}
               className="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
             >
-              <span>Line items ({lineItems.length})</span>
+              <span>Transaction details ({lineItems.length})</span>
               <ChevronDown className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
             </button>
             {expanded ? (
@@ -151,15 +168,12 @@ export function InvoiceLineItems({ invoice }: { invoice: Invoice }) {
                         <th className="px-4 py-2 text-right text-xs font-medium tracking-wide text-slate-500 uppercase">
                           Amount
                         </th>
-                        <th className="px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase">
-                          Type
-                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredLineItems.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="px-4 py-6 text-center text-xs text-slate-500">
+                          <td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-500">
                             No {entryFilter} entries found.
                           </td>
                         </tr>
@@ -167,12 +181,12 @@ export function InvoiceLineItems({ invoice }: { invoice: Invoice }) {
                         filteredLineItems.map((item, i) => (
                       <tr key={String(item.id ?? i)} className="border-b border-slate-100 last:border-0">
                         <td className="px-4 py-2 tabular-nums text-slate-600">
-                          {formatDate(item.date)}
+                          {formatDate(item.date ?? item.entryDate)}
                         </td>
                         <td className="px-4 py-2 text-slate-800">
-                          {item.description}
-                          {item.productName ? (
-                            <span className="ml-1 text-xs text-slate-500">({item.productName})</span>
+                          <p>{formatLineDescription(item)}</p>
+                          {item.productName && item.productName !== item.description ? (
+                            <p className="text-xs text-slate-500">{item.productName}</p>
                           ) : null}
                         </td>
                         <td className="px-4 py-2 tabular-nums text-slate-600">
@@ -181,13 +195,11 @@ export function InvoiceLineItems({ invoice }: { invoice: Invoice }) {
                         <td
                           className={cn(
                             'px-4 py-2 text-right font-medium tabular-nums',
-                            item.entryType === 'credit' ? 'text-emerald-700' : 'text-slate-900',
+                            item.entryType === 'credit' ? 'text-emerald-700' : 'text-red-700',
                           )}
                         >
-                          {formatCurrency(item.amount)}
-                        </td>
-                        <td className="px-4 py-2">
-                          <StatusBadge status={String(item.entryType ?? 'debit')} />
+                          {item.entryType === 'credit' ? '+' : '-'}
+                          {formatCurrency(Math.abs(Number(item.amount ?? 0)))}
                         </td>
                       </tr>
                         ))

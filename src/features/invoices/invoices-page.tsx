@@ -59,12 +59,18 @@ function formatStatus(s: string) {
 
 /* ---------- local components ---------- */
 
+const SHORT_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
 function MonthStepper({
   month,
   year,
   atCurrent,
   isAll,
   onShift,
+  onSelectPeriod,
   onToggleAll,
 }: {
   month: number;
@@ -72,17 +78,24 @@ function MonthStepper({
   atCurrent: boolean;
   isAll: boolean;
   onShift: (delta: -1 | 1) => void;
+  onSelectPeriod: (month: number, year: number) => void;
   onToggleAll: () => void;
 }) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState(year);
+  const now = new Date();
+  const currentMonth = now.getMonth() + 1;
+  const currentYear = now.getFullYear();
+
   const arrow =
     'grid size-8 place-items-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:pointer-events-none disabled:opacity-30';
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <>
       <div
         className={cn(
-          'flex h-11 items-center rounded-lg border border-slate-200 bg-white px-1',
-          isAll && 'opacity-50',
+          'flex h-11 w-full shrink-0 items-center justify-between rounded-lg border border-slate-200 bg-white px-1 sm:w-auto',
+          isAll && 'bg-slate-50',
         )}
       >
         <button
@@ -94,12 +107,18 @@ function MonthStepper({
         >
           <ChevronLeft className="size-4" />
         </button>
-        <span
-          className="min-w-[5.25rem] text-center text-sm font-medium tabular-nums text-slate-800"
+        <button
+          type="button"
+          onClick={() => {
+            setPickerYear(year);
+            setPickerOpen(true);
+          }}
+          className="min-w-[5.25rem] flex-1 cursor-pointer rounded-md px-2 py-1.5 text-center text-sm font-medium tabular-nums text-slate-800 transition-colors hover:bg-slate-100 sm:flex-initial"
           aria-live="polite"
+          title="Select month and year"
         >
           {isAll ? 'All months' : monthFormatter.format(new Date(year, month - 1, 1))}
-        </span>
+        </button>
         <button
           type="button"
           className={arrow}
@@ -110,17 +129,92 @@ function MonthStepper({
           <ChevronRight className="size-4" />
         </button>
       </div>
-      <Button
-        type="button"
-        variant={isAll ? 'default' : 'outline'}
-        className="h-11 gap-1.5 px-3 text-xs font-medium"
-        onClick={onToggleAll}
-        title={isAll ? 'Switch to monthly view' : 'View all months'}
-      >
-        <Calendar className="size-3.5" />
-        <span className="hidden sm:inline">{isAll ? 'Monthly' : 'All time'}</span>
-      </Button>
-    </div>
+
+      {pickerOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          onClick={() => setPickerOpen(false)}
+        >
+          <div
+            className="w-full max-w-xs rounded-2xl border border-slate-200 bg-white p-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <button
+                type="button"
+                className={arrow}
+                aria-label="Previous year"
+                onClick={() => setPickerYear((y) => y - 1)}
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <span className="text-sm font-semibold tabular-nums text-slate-900">{pickerYear}</span>
+              <button
+                type="button"
+                className={arrow}
+                aria-label="Next year"
+                disabled={pickerYear >= currentYear}
+                onClick={() => setPickerYear((y) => Math.min(currentYear, y + 1))}
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {SHORT_MONTHS.map((label, idx) => {
+                const m = idx + 1;
+                const isFuture =
+                  pickerYear > currentYear || (pickerYear === currentYear && m > currentMonth);
+                const isSelected = !isAll && pickerYear === year && m === month;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={isFuture}
+                    onClick={() => {
+                      onSelectPeriod(m, pickerYear);
+                      setPickerOpen(false);
+                    }}
+                    className={cn(
+                      'h-9 rounded-lg text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-35',
+                      isSelected
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-50 text-slate-700 hover:bg-slate-100',
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isAll) onToggleAll();
+                  setPickerOpen(false);
+                }}
+                className={cn(
+                  'rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+                  isAll ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
+                )}
+              >
+                All months
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectPeriod(currentMonth, currentYear);
+                  setPickerOpen(false);
+                }}
+                className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+              >
+                This month
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -180,48 +274,73 @@ function SummaryStrip({ invoices, total }: { invoices: Invoice[]; total: number 
   }, [invoices]);
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <div>
-          <p className="text-xs font-medium text-slate-500">Invoices</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{total}</p>
+    <>
+      {/* Compact segmented bar on mobile */}
+      <div className="grid grid-cols-4 divide-x divide-slate-100 rounded-xl border border-slate-200 bg-white py-2.5 shadow-2xs sm:hidden">
+        <div className="px-2 text-center">
+          <p className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">Total</p>
+          <p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{total}</p>
         </div>
-        <span className="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-600">
-          <Receipt className="size-4" />
-        </span>
-      </div>
-      <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <div>
-          <p className="text-xs font-medium text-slate-500">Net due (page)</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+        <div className="px-2 text-center">
+          <p className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">Net due</p>
+          <p className="mt-0.5 truncate text-sm font-semibold tabular-nums text-slate-900">
             {formatCurrency(stats.totalDue)}
           </p>
         </div>
-        <span className="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-600">
-          <Wallet className="size-4" />
-        </span>
-      </div>
-      <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <div>
-          <p className="text-xs font-medium text-slate-500">Paid (page)</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-700">{stats.paidCount}</p>
-          <p className="text-[11px] tabular-nums text-slate-500">{formatCurrency(stats.paidAmount)}</p>
+        <div className="px-2 text-center">
+          <p className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">Paid</p>
+          <p className="mt-0.5 text-sm font-semibold tabular-nums text-emerald-700">{stats.paidCount}</p>
         </div>
-        <span className="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
-          <CheckCircle2 className="size-4" />
-        </span>
-      </div>
-      <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <div>
-          <p className="text-xs font-medium text-slate-500">Open / Overdue</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-amber-700">{stats.pendingCount}</p>
-          <p className="text-[11px] tabular-nums text-slate-500">{formatCurrency(stats.pendingAmount)}</p>
+        <div className="px-2 text-center">
+          <p className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">Open</p>
+          <p className="mt-0.5 text-sm font-semibold tabular-nums text-amber-700">{stats.pendingCount}</p>
         </div>
-        <span className="grid size-8 place-items-center rounded-lg bg-amber-50 text-amber-600">
-          <Clock className="size-4" />
-        </span>
       </div>
-    </div>
+
+      {/* Standard 4-card strip on tablet/desktop */}
+      <div className="hidden grid-cols-4 gap-3 sm:grid">
+        <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Invoices</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{total}</p>
+          </div>
+          <span className="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-600">
+            <Receipt className="size-4" />
+          </span>
+        </div>
+        <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Net due (page)</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+              {formatCurrency(stats.totalDue)}
+            </p>
+          </div>
+          <span className="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-600">
+            <Wallet className="size-4" />
+          </span>
+        </div>
+        <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Paid (page)</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-700">{stats.paidCount}</p>
+            <p className="text-[11px] tabular-nums text-slate-500">{formatCurrency(stats.paidAmount)}</p>
+          </div>
+          <span className="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
+            <CheckCircle2 className="size-4" />
+          </span>
+        </div>
+        <div className="flex items-start justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Open / Overdue</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-amber-700">{stats.pendingCount}</p>
+            <p className="text-[11px] tabular-nums text-slate-500">{formatCurrency(stats.pendingAmount)}</p>
+          </div>
+          <span className="grid size-8 place-items-center rounded-lg bg-amber-50 text-amber-600">
+            <Clock className="size-4" />
+          </span>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -448,6 +567,7 @@ export default function InvoicesPage() {
             atCurrent={atCurrentMonth}
             isAll={isAll}
             onShift={shiftMonth}
+            onSelectPeriod={(m, y) => updateParams({ month: String(m), year: String(y) })}
             onToggleAll={toggleAllMonths}
           />
         </div>

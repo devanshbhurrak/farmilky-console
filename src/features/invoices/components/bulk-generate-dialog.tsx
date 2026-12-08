@@ -4,7 +4,14 @@ import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
-import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -89,9 +96,10 @@ export function BulkGenerateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogHeader>
-        <DialogTitle>Bulk generate invoices</DialogTitle>
-      </DialogHeader>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Bulk generate invoices</DialogTitle>
+        </DialogHeader>
       <DialogBody>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" id="bulk-generate-form">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -170,6 +178,7 @@ export function BulkGenerateDialog({
           Generate all
         </Button>
       </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }

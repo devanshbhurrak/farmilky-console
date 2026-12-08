@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { useRegisterHeaderAction } from '@/components/layout/header-action-context';
 import { ArrowLeft, ArrowRight, Calendar, RefreshCw, Zap } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,6 +36,23 @@ export default function DeliveriesPage() {
   const [drawerEntries, setDrawerEntries] = useState<DeliveryBoardEntry[] | null>(null);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [instantOpen, setInstantOpen] = useState(false);
+
+  const headerAction = useMemo(
+    () => (
+      <Button
+        type="button"
+        size="sm"
+        onClick={() => setInstantOpen(true)}
+        className="gap-1.5"
+      >
+        <Zap className="size-3.5 shrink-0" aria-hidden />
+        <span className="sm:hidden">Instant</span>
+        <span className="hidden sm:inline">Instant Delivery</span>
+      </Button>
+    ),
+    [],
+  );
+  useRegisterHeaderAction(headerAction);
 
   const debouncedSearch = useDebounce(search, 300);
 
@@ -306,20 +324,9 @@ export default function DeliveriesPage() {
           </button>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-2">
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setInstantOpen(true)}
-            className="gap-1.5"
-          >
-            <Zap className="size-3.5" aria-hidden />
-            Instant Delivery
-          </Button>
-          <span className="text-xs text-slate-500 hidden sm:inline">
-            {groups.length} {groups.length === 1 ? 'customer' : 'customers'}
-          </span>
-        </div>
+        <span className="text-xs text-slate-500 hidden sm:inline">
+          {groups.length} {groups.length === 1 ? 'customer' : 'customers'}
+        </span>
       </div>
 
       {/* ── Filters + search ─────────────────────────────────────── */}

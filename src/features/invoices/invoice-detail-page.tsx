@@ -9,7 +9,14 @@ import { StatusBadge } from '@/components/data/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -169,33 +176,40 @@ export default function InvoiceDetailPage() {
         title={`Invoice ${invoice.invoiceNumber}`}
         breadcrumbs={[{ label: 'Invoices', path: '/invoices' }, { label: invoice.invoiceNumber }]}
         actions={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => window.open(invoicesApi.pdfUrl(getId(invoice)), '_blank', 'noopener')}
-              className="min-h-11 gap-2"
-            >
-              <FileText className="size-4" />
-              <span>View PDF</span>
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => window.open(invoicesApi.pdfUrl(getId(invoice), true), '_blank', 'noopener')}
-              className="min-h-11 gap-2"
-            >
-              <Download className="size-4" />
-              <span className="hidden sm:inline">Detailed PDF</span>
-            </Button>
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div className="inline-flex flex-1 rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs sm:flex-initial">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => window.open(invoicesApi.pdfUrl(getId(invoice)), '_blank', 'noopener')}
+                className="h-9 flex-1 gap-1.5 rounded-md px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:flex-initial"
+              >
+                <FileText className="size-3.5" />
+                <span>PDF</span>
+              </Button>
+              <div className="my-1.5 w-px bg-slate-200" />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  window.open(invoicesApi.pdfUrl(getId(invoice), true), '_blank', 'noopener')
+                }
+                className="h-9 flex-1 gap-1.5 rounded-md px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:flex-initial"
+              >
+                <Download className="size-3.5" />
+                <span>Detailed</span>
+              </Button>
+            </div>
             <Button
               onClick={handleSendWhatsapp}
               loading={sendWhatsapp.isPending}
               disabled={isTerminal}
-              className="min-h-11 gap-2"
+              className="h-10 flex-1 gap-2 px-4 text-sm font-medium whitespace-nowrap sm:flex-initial"
             >
               <MessageSquare className="size-4" />
               <span>Send WhatsApp</span>
             </Button>
-          </>
+          </div>
         }
       />
 
@@ -403,9 +417,10 @@ export default function InvoiceDetailPage() {
       />
 
       <Dialog open={voidOpen} onOpenChange={setVoidOpen}>
-        <DialogHeader>
-          <DialogTitle>Void invoice</DialogTitle>
-        </DialogHeader>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Void invoice</DialogTitle>
+          </DialogHeader>
         <DialogBody>
           <form
             onSubmit={voidForm.handleSubmit(handleVoid)}
@@ -434,12 +449,14 @@ export default function InvoiceDetailPage() {
             Void invoice
           </Button>
         </DialogFooter>
+        </DialogContent>
       </Dialog>
 
       <Dialog open={regenerateOpen} onOpenChange={setRegenerateOpen}>
-        <DialogHeader>
-          <DialogTitle>Regenerate invoice</DialogTitle>
-        </DialogHeader>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Regenerate invoice</DialogTitle>
+          </DialogHeader>
         <DialogBody>
           <form
             onSubmit={regenForm.handleSubmit(handleRegenerate)}
@@ -471,6 +488,7 @@ export default function InvoiceDetailPage() {
             Regenerate
           </Button>
         </DialogFooter>
+        </DialogContent>
       </Dialog>
     </div>
   );

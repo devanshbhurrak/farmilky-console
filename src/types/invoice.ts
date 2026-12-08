@@ -9,7 +9,8 @@ export type InvoiceStatus =
 
 export interface InvoiceLineItem {
   id?: string;
-  date: string;
+  date?: string;
+  entryDate?: string;
   description: string;
   productName?: string | null;
   quantity?: number;
