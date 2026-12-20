@@ -46,25 +46,36 @@ export default function WholesaleSalesPage() {
   if (sales.isError) return <ErrorState message="Failed to load wholesale sales" onRetry={() => sales.refetch()} />;
 
   const cols: Column<WholesaleSale>[] = [
-    { key: 'saleNumber', header: 'Sale #', cell: (s) => <span className="font-medium">{s.saleNumber}</span> },
-    { key: 'buyer', header: 'Buyer', cell: (s) => buyerMap.get(s.buyerId) ?? s.buyerId.slice(0, 8) },
-    { key: 'date', header: 'Sale Date', cell: (s) => formatDate(s.saleDate) },
-    { key: 'milkType', header: 'Milk Type', cell: (s) => <span className="capitalize">{s.milkType}</span> },
-    { key: 'qty', header: 'Requested (L)', cell: (s) => `${s.requestedQtyLiters} L` },
-    { key: 'pricing', header: 'Pricing', cell: (s) => <span className="capitalize">{s.pricingMethod.replace(/_/g, ' ')}</span> },
     {
-      key: 'amount',
+      accessor: 'saleNumber',
+      header: 'Sale #',
+      cell: (s) => (
+        <button
+          type="button"
+          className="font-medium text-primary hover:underline text-left"
+          onClick={() => navigate(`/wholesale/sales/${s.id}`)}
+        >
+          {s.saleNumber}
+        </button>
+      ),
+    },
+    { accessor: 'buyer', header: 'Buyer', cell: (s) => buyerMap.get(s.buyerId) ?? s.buyerId.slice(0, 8) },
+    { accessor: 'date', header: 'Sale Date', cell: (s) => formatDate(s.saleDate) },
+    { accessor: 'milkType', header: 'Milk Type', cell: (s) => <span className="capitalize">{s.milkType}</span> },
+    { accessor: 'qty', header: 'Requested (L)', cell: (s) => `${s.requestedQtyLiters} L` },
+    { accessor: 'pricing', header: 'Pricing', cell: (s) => <span className="capitalize">{s.pricingMethod.replace(/_/g, ' ')}</span> },
+    {
+      accessor: 'amount',
       header: 'Final Amount',
       cell: (s) => (s.finalizedAmount ? formatCurrency(Number(s.finalizedAmount)) : '—'),
     },
-    { key: 'status', header: 'Status', cell: (s) => <StatusBadge status={s.status} /> },
+    { accessor: 'status', header: 'Status', cell: (s) => <StatusBadge status={s.status} /> },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Wholesale Sales"
-        description="Manage bulk milk sales, dispatches, FAT/SNF testing, and finalization"
         actions={
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus className="mr-1.5 h-4 w-4" /> Create Sale
@@ -119,21 +130,20 @@ export default function WholesaleSalesPage() {
       </div>
 
       {sales.data?.data.length === 0 ? (
-        <EmptyState title="No wholesale sales found" description="Create a draft wholesale sale to get started." />
+        <EmptyState title="No wholesale sales found" message="Create a draft wholesale sale to get started." />
       ) : (
         <>
           <DataTable
             columns={cols}
             data={sales.data?.data ?? []}
             keyExtractor={(s) => s.id}
-            onRowClick={(s) => navigate(`/wholesale/sales/${s.id}`)}
           />
           {sales.data?.pagination && (
             <Pagination
               page={sales.data.pagination.page}
-              limit={sales.data.pagination.limit}
               total={sales.data.pagination.total}
-              onPageChange={(page) => setFilters((p) => ({ ...p, page }))}
+              totalPages={Math.max(1, Math.ceil(sales.data.pagination.total / sales.data.pagination.limit))}
+              onChange={(page) => setFilters((p) => ({ ...p, page }))}
             />
           )}
         </>

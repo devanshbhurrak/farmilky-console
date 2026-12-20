@@ -30,6 +30,7 @@ export default function WholesaleBuyerDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
 
+  const [activeTab, setActiveTab] = useState('payments');
   const [editOpen, setEditOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [allocateOpen, setAllocateOpen] = useState(false);
@@ -185,7 +186,7 @@ export default function WholesaleBuyerDetailPage() {
                 <Pagination
                   page={payments.data.pagination.page}
                   total={payments.data.pagination.total}
-                  totalPages={payments.data.pagination.totalPages}
+                  totalPages={Math.max(1, Math.ceil(payments.data.pagination.total / payments.data.pagination.limit))}
                   onChange={(page) => setPayFilters((p) => ({ ...p, page }))}
                 />
               )}
@@ -226,7 +227,7 @@ export default function WholesaleBuyerDetailPage() {
                 <Pagination
                   page={ledger.data.pagination.page}
                   total={ledger.data.pagination.total}
-                  totalPages={ledger.data.pagination.totalPages}
+                  totalPages={Math.max(1, Math.ceil(ledger.data.pagination.total / ledger.data.pagination.limit))}
                   onChange={(page) => setLedgerFilters((p) => ({ ...p, page }))}
                 />
               )}

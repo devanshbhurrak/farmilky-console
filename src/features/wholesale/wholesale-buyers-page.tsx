@@ -40,21 +40,33 @@ export default function WholesaleBuyersPage() {
   if (buyers.isError) return <ErrorState message="Failed to load wholesale buyers" onRetry={() => buyers.refetch()} />;
 
   const cols: Column<WholesaleBuyer>[] = [
-    { key: 'name', header: 'Buyer Name', cell: (b) => <span className="font-medium">{b.name}</span> },
-    { key: 'phone', header: 'Phone', cell: (b) => b.phone },
-    { key: 'contact', header: 'Contact Person', cell: (b) => b.contactPerson ?? '—' },
-    { key: 'location', header: 'Location', cell: (b) => b.location ?? '—' },
     {
-      key: 'pricing',
+      accessor: 'name',
+      header: 'Buyer Name',
+      cell: (b) => (
+        <button
+          type="button"
+          className="font-medium text-primary hover:underline text-left"
+          onClick={() => navigate(`/wholesale/buyers/${b.id}`)}
+        >
+          {b.name}
+        </button>
+      ),
+    },
+    { accessor: 'phone', header: 'Phone', cell: (b) => b.phone },
+    { accessor: 'contact', header: 'Contact Person', cell: (b) => b.contactPerson ?? '—' },
+    { accessor: 'location', header: 'Location', cell: (b) => b.location ?? '—' },
+    {
+      accessor: 'pricing',
       header: 'Default Pricing',
       cell: (b) =>
         b.defaultPricingMethod
           ? `${b.defaultPricingMethod.replace(/_/g, ' ')}${b.defaultRate ? ` (${formatCurrency(Number(b.defaultRate))})` : ''}`
           : '—',
     },
-    { key: 'status', header: 'Status', cell: (b) => <StatusBadge status={b.isActive ? 'active' : 'inactive'} /> },
+    { accessor: 'status', header: 'Status', cell: (b) => <StatusBadge status={b.isActive ? 'active' : 'inactive'} /> },
     {
-      key: 'actions',
+      accessor: 'actions',
       header: '',
       cell: (b) => (
         <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
@@ -101,7 +113,6 @@ export default function WholesaleBuyersPage() {
     <div className="space-y-6">
       <PageHeader
         title="Wholesale Buyers"
-        description="Manage dairy plants, chilling centres, and bulk milk buyers"
         actions={
           <Button
             size="sm"
@@ -140,21 +151,20 @@ export default function WholesaleBuyersPage() {
       </div>
 
       {buyers.data?.data.length === 0 ? (
-        <EmptyState title="No wholesale buyers found" description="Create a wholesale buyer to start recording bulk sales." />
+        <EmptyState title="No wholesale buyers found" message="Create a wholesale buyer to start recording bulk sales." />
       ) : (
         <>
           <DataTable
             columns={cols}
             data={buyers.data?.data ?? []}
             keyExtractor={(b) => b.id}
-            onRowClick={(b) => navigate(`/wholesale/buyers/${b.id}`)}
           />
           {buyers.data?.pagination && (
             <Pagination
               page={buyers.data.pagination.page}
-              limit={buyers.data.pagination.limit}
               total={buyers.data.pagination.total}
-              onPageChange={setPage}
+              totalPages={Math.max(1, Math.ceil(buyers.data.pagination.total / buyers.data.pagination.limit))}
+              onChange={setPage}
             />
           )}
         </>
@@ -175,7 +185,7 @@ export default function WholesaleBuyersPage() {
         title="Deactivate Wholesale Buyer"
         description={`Are you sure you want to deactivate ${confirmDeactivate?.name}? Deactivation may be rejected if unsettled transactions exist.`}
         confirmLabel="Deactivate"
-        variant="destructive"
+        danger={true}
         loading={toggleMut.isPending}
         onConfirm={() => {
           toggleMut.mutate(false, { onSuccess: () => setConfirmDeactivate(null) });

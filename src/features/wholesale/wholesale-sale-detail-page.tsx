@@ -139,7 +139,6 @@ export default function WholesaleSaleDetailPage() {
     <div className="space-y-6">
       <PageHeader
         title={sale.saleNumber}
-        description={`${buyerQuery.data?.data?.name ?? 'Buyer'} · ${formatDate(sale.saleDate)}`}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => navigate('/wholesale/sales')}>

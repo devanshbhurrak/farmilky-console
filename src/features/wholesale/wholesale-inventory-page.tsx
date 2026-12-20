@@ -22,6 +22,7 @@ export default function WholesaleInventoryPage() {
   const [action, setAction] = useState<InventoryActionType>(null);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
 
+  const [activeTab, setActiveTab] = useState('batches');
   const [batchFilters, setBatchFilters] = useState({ date: '', session: '', milkType: '', status: '', page: 1, limit: 20 });
   const [movFilters, setMovFilters] = useState({ startDate: '', endDate: '', session: '', milkType: '', movementType: '', page: 1, limit: 20 });
 
@@ -52,21 +53,21 @@ export default function WholesaleInventoryPage() {
   const activeBatches = sumData?.batches ?? [];
 
   const batchCols: Column<MilkBatch>[] = [
-    { key: 'date', header: 'Date', cell: (b) => formatDate(b.batchDate) },
-    { key: 'session', header: 'Session', cell: (b) => <span className="capitalize">{b.session}</span> },
-    { key: 'milkType', header: 'Milk Type', cell: (b) => <span className="capitalize font-medium">{b.milkType}</span> },
-    { key: 'source', header: 'Source', cell: (b) => <span className="capitalize">{b.sourceType.replace('_', ' ')}</span> },
-    { key: 'initial', header: 'Initial (L)', cell: (b) => `${b.initialQtyLiters} L` },
-    { key: 'available', header: 'Available (L)', cell: (b) => <span className="font-semibold">{b.availableQtyLiters} L</span> },
-    { key: 'status', header: 'Status', cell: (b) => <StatusBadge status={b.status} /> },
+    { accessor: 'date', header: 'Date', cell: (b) => formatDate(b.batchDate) },
+    { accessor: 'session', header: 'Session', cell: (b) => <span className="capitalize">{b.session}</span> },
+    { accessor: 'milkType', header: 'Milk Type', cell: (b) => <span className="capitalize font-medium">{b.milkType}</span> },
+    { accessor: 'source', header: 'Source', cell: (b) => <span className="capitalize">{b.sourceType.replace('_', ' ')}</span> },
+    { accessor: 'initial', header: 'Initial (L)', cell: (b) => `${b.initialQtyLiters} L` },
+    { accessor: 'available', header: 'Available (L)', cell: (b) => <span className="font-semibold">{b.availableQtyLiters} L</span> },
+    { accessor: 'status', header: 'Status', cell: (b) => <StatusBadge status={b.status} /> },
   ];
 
   const movementCols: Column<MilkBatchMovement>[] = [
-    { key: 'date', header: 'Date', cell: (m) => (m.batchDate ? formatDate(m.batchDate) : formatDate(m.createdAt)) },
-    { key: 'type', header: 'Movement', cell: (m) => <span className="capitalize">{m.movementType.replace(/_/g, ' ')}</span> },
-    { key: 'milkType', header: 'Milk Type', cell: (m) => <span className="capitalize">{m.milkType ?? '—'}</span> },
+    { accessor: 'date', header: 'Date', cell: (m) => (m.batchDate ? formatDate(m.batchDate) : formatDate(m.createdAt)) },
+    { accessor: 'type', header: 'Movement', cell: (m) => <span className="capitalize">{m.movementType.replace(/_/g, ' ')}</span> },
+    { accessor: 'milkType', header: 'Milk Type', cell: (m) => <span className="capitalize">{m.milkType ?? '—'}</span> },
     {
-      key: 'qty',
+      accessor: 'qty',
       header: 'Quantity',
       cell: (m) => (
         <span className={m.direction === 'in' ? 'text-emerald-600 font-medium' : 'text-rose-600 font-medium'}>
@@ -74,14 +75,13 @@ export default function WholesaleInventoryPage() {
         </span>
       ),
     },
-    { key: 'notes', header: 'Notes', cell: (m) => m.notes ?? '—' },
+    { accessor: 'notes', header: 'Notes', cell: (m) => m.notes ?? '—' },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Raw Milk Inventory"
-        description="Track cow, buffalo, and mixed bulk milk batches in litres"
         actions={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setAction('opening')}>
@@ -110,13 +110,13 @@ export default function WholesaleInventoryPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Cow Milk" value={`${sumData?.cowLiters ?? 0} L`} icon={Droplets} />
-        <StatCard label="Buffalo Milk" value={`${sumData?.buffaloLiters ?? 0} L`} icon={Droplets} />
-        <StatCard label="Mixed Milk" value={`${sumData?.mixedLiters ?? 0} L`} icon={Blend} />
-        <StatCard label="Total Available" value={`${sumData?.totalLiters ?? 0} L`} icon={Droplets} />
+        <StatCard label="Cow Milk" value={`${sumData?.cowLiters ?? 0} L`} icon={<Droplets className="h-4 w-4" />} />
+        <StatCard label="Buffalo Milk" value={`${sumData?.buffaloLiters ?? 0} L`} icon={<Droplets className="h-4 w-4" />} />
+        <StatCard label="Mixed Milk" value={`${sumData?.mixedLiters ?? 0} L`} icon={<Blend className="h-4 w-4" />} />
+        <StatCard label="Total Available" value={`${sumData?.totalLiters ?? 0} L`} icon={<Droplets className="h-4 w-4" />} />
       </div>
 
-      <Tabs defaultValue="batches">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="batches">Batches</TabsTrigger>
           <TabsTrigger value="movements">Movement History</TabsTrigger>
@@ -162,21 +162,20 @@ export default function WholesaleInventoryPage() {
           </div>
 
           {batches.data?.data.length === 0 ? (
-            <EmptyState title="No milk batches found" description="Add opening stock or daily stock to begin." />
+            <EmptyState title="No milk batches found" message="Add opening stock or daily stock to begin." />
           ) : (
             <>
               <DataTable
                 columns={batchCols}
                 data={batches.data?.data ?? []}
                 keyExtractor={(b) => b.id}
-                onRowClick={(b) => setSelectedBatchId(b.id)}
               />
               {batches.data?.pagination && (
                 <Pagination
                   page={batches.data.pagination.page}
-                  limit={batches.data.pagination.limit}
                   total={batches.data.pagination.total}
-                  onPageChange={(page) => setBatchFilters((p) => ({ ...p, page }))}
+                  totalPages={Math.max(1, Math.ceil(batches.data.pagination.total / batches.data.pagination.limit))}
+                  onChange={(page) => setBatchFilters((p) => ({ ...p, page }))}
                 />
               )}
             </>
@@ -210,7 +209,7 @@ export default function WholesaleInventoryPage() {
           </div>
 
           {movements.data?.data.length === 0 ? (
-            <EmptyState title="No movements found" description="Stock movements will appear here." />
+            <EmptyState title="No movements found" message="Stock movements will appear here." />
           ) : (
             <>
               <DataTable
@@ -221,9 +220,9 @@ export default function WholesaleInventoryPage() {
               {movements.data?.pagination && (
                 <Pagination
                   page={movements.data.pagination.page}
-                  limit={movements.data.pagination.limit}
                   total={movements.data.pagination.total}
-                  onPageChange={(page) => setMovFilters((p) => ({ ...p, page }))}
+                  totalPages={Math.max(1, Math.ceil(movements.data.pagination.total / movements.data.pagination.limit))}
+                  onChange={(page) => setMovFilters((p) => ({ ...p, page }))}
                 />
               )}
             </>
