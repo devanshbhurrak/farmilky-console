@@ -116,4 +116,26 @@ export const queryKeys = {
     list: (filters: unknown) => ['balances', 'list', filters] as const,
     summary: (filters: unknown) => ['balances', 'summary', filters] as const,
   },
+  wholesale: {
+    inventory: {
+      all: () => ['wholesale', 'inventory'] as const,
+      summary: (filters: unknown) => ['wholesale', 'inventory', 'summary', filters] as const,
+      batches: (filters: unknown) => ['wholesale', 'inventory', 'batches', filters] as const,
+      batchDetail: (id: string) => ['wholesale', 'inventory', 'batch', id] as const,
+      movements: (filters: unknown) => ['wholesale', 'inventory', 'movements', filters] as const,
+    },
+    buyers: {
+      all: () => ['wholesale', 'buyers'] as const,
+      list: (filters: unknown) => ['wholesale', 'buyers', 'list', filters] as const,
+      detail: (id: string) => ['wholesale', 'buyers', 'detail', id] as const,
+      balance: (id: string) => ['wholesale', 'buyers', 'balance', id] as const,
+      ledger: (id: string, filters: unknown) => ['wholesale', 'buyers', 'ledger', id, filters] as const,
+      payments: (id: string, filters: unknown) => ['wholesale', 'buyers', 'payments', id, filters] as const,
+    },
+    sales: {
+      all: () => ['wholesale', 'sales'] as const,
+      list: (filters: unknown) => ['wholesale', 'sales', 'list', filters] as const,
+      detail: (id: string) => ['wholesale', 'sales', 'detail', id] as const,
+    },
+  },
 } as const;

@@ -32,6 +32,11 @@ const ManifestDetailPage = lazy(() => import('@/features/manifests/manifest-deta
 const SuppliersPage = lazy(() => import('@/features/suppliers/suppliers-page'));
 const SupplierDetailPage = lazy(() => import('@/features/suppliers/supplier-detail-page'));
 const MilkCollectionsPage = lazy(() => import('@/features/milk-collections/milk-collections-page'));
+const WholesaleInventoryPage = lazy(() => import('@/features/wholesale/wholesale-inventory-page'));
+const WholesaleBuyersPage = lazy(() => import('@/features/wholesale/wholesale-buyers-page'));
+const WholesaleBuyerDetailPage = lazy(() => import('@/features/wholesale/wholesale-buyer-detail-page'));
+const WholesaleSalesPage = lazy(() => import('@/features/wholesale/wholesale-sales-page'));
+const WholesaleSaleDetailPage = lazy(() => import('@/features/wholesale/wholesale-sale-detail-page'));
 const ComplaintsPage = lazy(() => import('@/features/complaints/complaints-page'));
 const ReturnsPage = lazy(() => import('@/features/returns/returns-page'));
 const HolidaysPage = lazy(() => import('@/features/holidays/holidays-page'));
@@ -75,6 +80,11 @@ export function AppRoutes() {
               <Route path="suppliers" element={<SuppliersPage />} />
               <Route path="suppliers/:id" element={<SupplierDetailPage />} />
               <Route path="milk-collections" element={<MilkCollectionsPage />} />
+              <Route path="wholesale/inventory" element={<WholesaleInventoryPage />} />
+              <Route path="wholesale/buyers" element={<WholesaleBuyersPage />} />
+              <Route path="wholesale/buyers/:id" element={<WholesaleBuyerDetailPage />} />
+              <Route path="wholesale/sales" element={<WholesaleSalesPage />} />
+              <Route path="wholesale/sales/:id" element={<WholesaleSaleDetailPage />} />
               <Route path="permissions" element={<PermissionsPage />} />
               <Route path="whatsapp" element={<WhatsAppPage />} />
             </Route>

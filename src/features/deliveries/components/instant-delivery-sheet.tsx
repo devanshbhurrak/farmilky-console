@@ -124,7 +124,6 @@ export function InstantDeliverySheet({
         search: debouncedSearch || undefined,
         limit: 8,
         isActive: true,
-        role: 'customer',
       }),
     enabled: open && customerMode === 'existing' && !selectedCustomer,
     placeholderData: keepPreviousData,
@@ -265,7 +264,7 @@ export function InstantDeliverySheet({
           productId: getId(selectedProduct),
           variantId: selectedVariant ? String(selectedVariant.id ?? selectedVariant._id ?? '') : undefined,
           productName: getName(selectedProduct),
-          variantLabel: selectedVariant?.name || selectedVariant?.label || undefined,
+          variantLabel: selectedVariant?.label || undefined,
           unit: selectedVariant?.unit ?? selectedProduct.unit ?? null,
           quantity: qty,
           catalogPrice: round2(catalogPrice),
@@ -584,7 +583,7 @@ export function InstantDeliverySheet({
                       </option>
                       {variantOptions.map(({ variant, key }) => (
                         <option key={key} value={key}>
-                          {variant.name || variant.label || variant.unit || 'Variant'} —{' '}
+                          {variant.label || variant.unit || 'Variant'} —{' '}
                           {formatCurrency(effectivePrice(variant))}
                         </option>
                       ))}

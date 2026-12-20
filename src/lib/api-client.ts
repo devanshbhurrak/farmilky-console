@@ -129,7 +129,7 @@ export const api = {
   get: <T>(path: string, params?: Record<string, unknown>) =>
     request<T>(buildUrl(path, params)),
 
-  post: <T>(path: string, body?: unknown, options?: { idempotent?: boolean }) =>
+  post: <T>(path: string, body?: unknown, options?: { idempotent?: boolean; headers?: Record<string, string> }) =>
     request<T>(path, {
       method: 'POST',
       body:
@@ -138,7 +138,10 @@ export const api = {
           : body === undefined
             ? undefined
             : JSON.stringify(body),
-      headers: options?.idempotent ? idempotencyHeaders() : undefined,
+      headers:
+        options?.idempotent || options?.headers
+          ? { ...(options?.idempotent ? idempotencyHeaders() : {}), ...options?.headers }
+          : undefined,
     }),
 
   put: <T>(path: string, body?: unknown) =>
