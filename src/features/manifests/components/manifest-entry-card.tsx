@@ -12,6 +12,7 @@ import { FormField } from '@/components/form/form-field';
 import { Sheet, SheetBody, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import type { ManifestEntry } from '@/types/manifest';
 import { useUpdateManifestEntry } from '../hooks';
+import { useAuth } from '@/features/auth/auth-provider';
 import { entryUpdateSchema } from '../schemas';
 import type { ManifestEntryUpdateInput } from '../schemas';
 
@@ -26,6 +27,9 @@ export function ManifestEntryCard({
 }) {
   const [open, setOpen] = useState(false);
   const updateEntry = useUpdateManifestEntry();
+  const { hasPermission, isAdmin } = useAuth();
+  const canUpdate = hasPermission('manifest.update') && hasPermission('delivery.fulfill') &&
+    (entry.status === 'pending' || (isAdmin && entry.status !== 'delivered'));
 
   const form = useForm<ManifestEntryUpdateInput>({
     resolver: zodResolver(entryUpdateSchema),
@@ -50,6 +54,7 @@ export function ManifestEntryCard({
         : null;
 
   const submit = (values: ManifestEntryUpdateInput) => {
+    if (!canUpdate) return;
     updateEntry.mutate(
       { manifestId, entryId: entry.id, data: values },
       {
@@ -92,13 +97,13 @@ export function ManifestEntryCard({
               </Button>
             </a>
           )}
-          <Button size="sm" onClick={() => setOpen(true)} className="min-h-11">
+          {canUpdate && <Button size="sm" onClick={() => setOpen(true)} className="min-h-11">
             Update
-          </Button>
+          </Button>}
         </div>
       </CardContent>
 
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open && canUpdate} onOpenChange={setOpen}>
         <SheetBody>
           <SheetHeader>
             <SheetTitle>Update entry · {entry.customerName}</SheetTitle>

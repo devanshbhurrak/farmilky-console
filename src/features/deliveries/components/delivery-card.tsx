@@ -116,12 +116,13 @@ export function DeliveryCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                className="flex min-w-0 items-start gap-1 hover:text-primary hover:underline"
+                className="mt-0.5 shrink-0 text-slate-400 hover:text-primary"
                 aria-label={`Open map for ${customerName}`}
+                title="Open in Google Maps"
               >
-                <MapPin className="size-3 mt-0.5 shrink-0 text-slate-400 group-hover:text-primary" aria-hidden="true" />
-                <span className="truncate leading-relaxed">{address}</span>
+                <MapPin className="size-3.5" aria-hidden="true" />
               </a>
+              <span className="truncate leading-relaxed">{address}</span>
             </div>
           )}
         </div>

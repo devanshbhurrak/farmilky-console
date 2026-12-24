@@ -165,18 +165,38 @@ export const suppliersApi = {
     return toSupplier(data?.supplier ?? data);
   },
 
-  async passbook(id: string): Promise<LedgerEntry[]> {
+  async passbook(id: string, params?: { startDate?: string; endDate?: string }): Promise<LedgerEntry[]> {
     try {
-      const res = await api.get<unknown>(`/api/suppliers/${id}/passbook`);
-      if (!res || typeof res !== 'object') return [];
-      const root = res as RawRecord;
-      const payload = (root.data ?? root) as unknown;
-      const arr = Array.isArray(payload)
-        ? payload
-        : payload && typeof payload === 'object' && Array.isArray((payload as RawRecord).entries)
-          ? ((payload as RawRecord).entries as unknown[])
-          : [];
-      return arr.map(toPassbookEntry);
+      const hasRange = Boolean(params?.startDate && params?.endDate);
+      const allEntries: LedgerEntry[] = [];
+      let page = 1;
+
+      while (true) {
+        const res = await api.get<unknown>(`/api/suppliers/${id}/passbook`, {
+          startDate: params?.startDate || undefined,
+          endDate: params?.endDate || undefined,
+          page: hasRange ? page : undefined,
+          limit: hasRange ? 100 : undefined,
+        });
+        if (!res || typeof res !== 'object') break;
+        const root = res as RawRecord;
+        const payload = (root.data ?? root) as unknown;
+        const arr = Array.isArray(payload)
+          ? payload
+          : payload && typeof payload === 'object' && Array.isArray((payload as RawRecord).entries)
+            ? ((payload as RawRecord).entries as unknown[])
+            : [];
+        allEntries.push(...arr.map((item, idx) => toPassbookEntry(item, allEntries.length + idx)));
+
+        const meta = (root.meta ?? (payload && typeof payload === 'object' ? (payload as RawRecord).meta : undefined)) as
+          | RawRecord
+          | undefined;
+        const totalPages = Number(meta?.totalPages ?? 1);
+        if (!hasRange || page >= totalPages || arr.length === 0) break;
+        page += 1;
+      }
+
+      return allEntries;
     } catch {
       return [];
     }

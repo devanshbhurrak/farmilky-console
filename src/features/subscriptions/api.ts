@@ -129,7 +129,11 @@ export const subscriptionsApi = {
       sortBy: params.sortBy,
       sortOrder: params.sortOrder,
     }),
-  get: (id: string) => api.get<ApiResponse<SubscriptionDetail>>(`/api/subscriptions/admin/${id}`),
+  get: (id: string, params?: { startDate?: string; endDate?: string }) =>
+    api.get<ApiResponse<SubscriptionDetail>>(`/api/subscriptions/admin/${id}`, {
+      startDate: params?.startDate || undefined,
+      endDate: params?.endDate || undefined,
+    }),
   create: (data: CreateSubscriptionRequest) => {
     const customPrice = data.customPrice ?? data.pricePerUnit;
     // Backend accepts an optional `deliverySlots` array (per-slot quantities);

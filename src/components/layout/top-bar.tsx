@@ -1,14 +1,10 @@
-import { useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, User } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/auth-provider';
-import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { Avatar } from '@/components/ui/avatar';
 import { deriveTitle } from './mobile-header';
 import { useHeaderAction } from './header-action-context';
 
 export function TopBar() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const location = useLocation();
   const pageTitle = deriveTitle(location.pathname);
   const { headerAction } = useHeaderAction();

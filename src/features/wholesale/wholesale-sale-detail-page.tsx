@@ -19,7 +19,6 @@ import {
   useMilkBatches,
   useRecordSaleTest,
   useReviewSaleTest,
-  useWholesaleBuyer,
   useWholesaleSale,
 } from './hooks';
 import { SaleFormSheet } from './components/sale-form-sheet';
@@ -31,8 +30,6 @@ export default function WholesaleSaleDetailPage() {
 
   const saleQuery = useWholesaleSale(id);
   const sale = saleQuery.data?.data;
-  const buyerQuery = useWholesaleBuyer(sale?.buyerId ?? '');
-
   const [editOpen, setEditOpen] = useState(false);
   const [dispatchOpen, setDispatchOpen] = useState(false);
   const [testOpen, setTestOpen] = useState(false);

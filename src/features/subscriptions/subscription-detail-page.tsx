@@ -111,7 +111,9 @@ export default function SubscriptionDetailPage() {
   }));
   const [historyErrors, setHistoryErrors] = useState<Record<string, string>>({});
 
-  const detailQuery = useSubscription(id);
+  const historyMonthStart = `${historyMonth.year}-${String(historyMonth.month + 1).padStart(2, '0')}-01`;
+  const historyMonthEnd = `${historyMonth.year}-${String(historyMonth.month + 1).padStart(2, '0')}-${String(new Date(historyMonth.year, historyMonth.month + 1, 0).getDate()).padStart(2, '0')}`;
+  const detailQuery = useSubscription(id, { startDate: historyMonthStart, endDate: historyMonthEnd });
   const updateMutation = useUpdateSubscription();
   const statusMutation = useUpdateSubscriptionStatus();
   const recordOutcome = useRecordSubscriptionOutcome();

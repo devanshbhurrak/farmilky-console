@@ -7,7 +7,8 @@ import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { StatusBadge } from '@/components/data/status-badge';
 import { formatNumber, getErrorMessage } from '@/lib/utils';
 import type { DeliveryBoardEntry, DeliveryBoardStatus, DeliveryItemOutcome } from '@/types/delivery';
-import { useRecordDeliveryOutcome } from '../hooks';
+import { useCorrectDelivery, useDelivery, useRecordDeliveryOutcome } from '../hooks';
+import { useAuth } from '@/features/auth/auth-provider';
 import { DeliveryItemAdder, type AddedExtraItem } from './delivery-item-adder';
 
 const FAILURE_REASONS = [
@@ -35,15 +36,30 @@ export function DeliveryDetailsDrawer({
   entries,
   date,
   onClose,
+  onSelectEntry,
 }: {
   entry?: DeliveryBoardEntry;
   entries?: DeliveryBoardEntry[];
   date: string;
   onClose: () => void;
+  onSelectEntry?: (entry: DeliveryBoardEntry) => void;
 }) {
   const activeEntries = (entries && entries.length > 0) ? entries : (entry ? [entry] : []);
   const firstEntry = activeEntries[0];
   const recordOutcome = useRecordDeliveryOutcome();
+  const correctDelivery = useCorrectDelivery();
+  const { hasPermission } = useAuth();
+  const canWriteOutcome = activeEntries.every((item) =>
+    hasPermission(item.type === 'instant' ? 'delivery.instant' : 'delivery.fulfill') &&
+    item.deliveryStatus === 'pending',
+  );
+  const canCorrect = activeEntries.length === 1 && firstEntry.deliveryStatus !== 'pending' &&
+    Boolean(firstEntry.deliveryId) && hasPermission('delivery.correct');
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionStatus, setCorrectionStatus] = useState('delivered');
+  const [correctionQuantity, setCorrectionQuantity] = useState('');
+  const [correctionReason, setCorrectionReason] = useState('');
+  const correctionDetail = useDelivery(correctionOpen && canCorrect ? firstEntry.deliveryId ?? null : null);
 
   const [items, setItems] = useState<DrawerItemOutcome[]>(() => {
     return activeEntries.flatMap((e, entryIdx) => {
@@ -351,6 +367,7 @@ export function DeliveryDetailsDrawer({
   };
 
   const handleConfirm = async () => {
+    if (!canWriteOutcome || (items.some((item) => item.isExtra) && !hasPermission('delivery.instant'))) return;
     setError(null);
 
     // Validate that any failed item has a failure reason
@@ -556,6 +573,31 @@ export function DeliveryDetailsDrawer({
     }
   };
 
+  const handleCorrection = async () => {
+    const detail = correctionDetail.data?.delivery as { version?: number } | undefined;
+    if (!canCorrect || !firstEntry.deliveryId || !Number.isInteger(detail?.version)) return;
+    const quantity = Number(correctionQuantity);
+    if (!correctionReason.trim() || !correctionQuantity.trim() || !Number.isFinite(quantity) || quantity < 0) {
+      setError('Enter a reason and a valid corrected quantity.');
+      return;
+    }
+    setError(null);
+    try {
+      await correctDelivery.mutateAsync({
+        id: firstEntry.deliveryId,
+        data: {
+          status: correctionStatus,
+          actualQuantity: quantity,
+          reason: correctionReason.trim(),
+          expectedVersion: detail!.version!,
+        },
+      });
+      onClose();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
+
   const isAllDelivered = items.length > 0 && items.every((it) => it.itemStatus === 'delivered');
   const isAllFailed = items.length > 0 && items.every((it) => it.itemStatus === 'failed');
   const hasDelivered = items.some((it) => it.itemStatus === 'delivered' || it.itemStatus === 'partial');
@@ -588,6 +630,11 @@ export function DeliveryDetailsDrawer({
       </SheetHeader>
 
       <div className="flex-1 min-h-0 overflow-y-auto space-y-3 p-3 pb-8">
+        {activeEntries.length > 1 && <div className="flex flex-wrap gap-2" aria-label="Choose one delivery">
+          {activeEntries.map((item) => <Button key={item.id} type="button" variant="outline" size="sm" onClick={() => onSelectEntry?.(item)}>
+            {item.deliverySlot ?? item.type} · {item.deliveryStatus}
+          </Button>)}
+        </div>}
         {/* ── Customer info header ────────────────────────────── */}
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
           <div className="flex min-w-0 items-start justify-between gap-2 mb-1.5">
@@ -609,12 +656,13 @@ export function DeliveryDetailsDrawer({
                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-start gap-1.5 hover:text-primary hover:underline"
+                className="mt-0.5 shrink-0 text-slate-400 hover:text-primary"
                 aria-label={`Open map for ${customerName}`}
+                title="Open in Google Maps"
               >
-                <MapPin className="size-3.5 mt-0.5 shrink-0 text-slate-400 group-hover:text-primary" aria-hidden="true" />
-                <span className="leading-relaxed">{address}</span>
+                <MapPin className="size-3.5" aria-hidden="true" />
               </a>
+              <span className="leading-relaxed">{address}</span>
             </div>
           )}
           <div className="mt-2 flex items-center gap-2 text-[10px] font-medium text-slate-500">
@@ -857,13 +905,13 @@ export function DeliveryDetailsDrawer({
         </div>
 
         {/* ── Instant extra item at delivery ─────────────────── */}
-        <DeliveryItemAdder
+        {hasPermission('delivery.instant') && <DeliveryItemAdder
           key={firstEntry.userId}
           customerName={customerName}
           slots={availableSlots.length > 0 ? availableSlots : ['morning']}
           defaultSlot={(firstEntry.deliverySlot ?? 'morning') as 'morning' | 'evening'}
           onAdd={handleAddExtraItem}
-        />
+        />}
 
         {/* ── Summary & Actions ─────────────────────────────── */}
         <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-xs space-y-2.5">
@@ -976,7 +1024,7 @@ export function DeliveryDetailsDrawer({
             </div>
           )}
 
-          <div className="mt-3">
+          {canWriteOutcome && <div className="mt-3">
             <Button
               type="button"
               onClick={handleConfirm}
@@ -991,7 +1039,26 @@ export function DeliveryDetailsDrawer({
                 <span>{error}</span>
               </div>
             )}
-          </div>
+          </div>}
+          {canCorrect && <div className="mt-3 space-y-2">
+            <Button type="button" variant="outline" className="w-full" onClick={() => {
+              setCorrectionStatus(firstEntry.deliveryStatus);
+              setCorrectionQuantity(String(firstEntry.actualQuantity ?? firstEntry.scheduledQuantity ?? 0));
+              setCorrectionOpen((open) => !open);
+            }}>Correct delivery</Button>
+            {correctionOpen && <div className="space-y-2 rounded border p-3">
+              <select aria-label="Corrected delivery status" value={correctionStatus} onChange={(event) => setCorrectionStatus(event.target.value)} className="w-full rounded border p-2">
+                {['delivered', 'partial', 'extra', 'failed', 'skipped', 'missed'].map((status) => <option key={status} value={status}>{status}</option>)}
+              </select>
+              <Input aria-label="Corrected quantity" type="number" min="0" step="any" value={correctionQuantity} onChange={(event) => setCorrectionQuantity(event.target.value)} />
+              <Input aria-label="Correction reason" value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} placeholder="Reason for correction" />
+              <Button type="button" className="w-full" disabled={correctionDetail.isFetching || !correctionDetail.data || correctDelivery.isPending} onClick={() => void handleCorrection()}>
+                {correctDelivery.isPending ? 'Saving…' : 'Save correction'}
+              </Button>
+              {correctionDetail.isError && <p role="alert" className="text-xs text-rose-600">Could not load the latest delivery version.</p>}
+              {error && <p role="alert" className="text-xs text-rose-600">{error}</p>}
+            </div>}
+          </div>}
         </div>
       </div>
     </div>

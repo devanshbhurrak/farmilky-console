@@ -72,6 +72,26 @@ export function useCollectionHistory(params: CollectionHistoryParams) {
   });
 }
 
+export function useSupplierMonthlyCollectionTotal(
+  supplierId: string | undefined,
+  from: string,
+  to: string,
+) {
+  const params: CollectionHistoryParams = {
+    supplierId,
+    from,
+    to,
+    status: 'confirmed',
+    limit: 1,
+  };
+  return useQuery({
+    queryKey: queryKeys.milkCollections.history(params),
+    queryFn: () => milkApi.history(params),
+    enabled: Boolean(supplierId && from && to),
+    staleTime: 60_000,
+  });
+}
+
 export function useTodayShift() {
   return useQuery<TodayShiftSummary>({
     queryKey: queryKeys.milkCollections.todayShift(),

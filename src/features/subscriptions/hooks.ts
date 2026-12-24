@@ -34,11 +34,14 @@ export function useSubscriptions(params: SubscriptionListParams) {
   });
 }
 
-export function useSubscription(id: string | undefined) {
+export function useSubscription(
+  id: string | undefined,
+  params?: { startDate?: string; endDate?: string },
+) {
   return useQuery({
-    queryKey: queryKeys.subscriptions.detail(id ?? ''),
+    queryKey: [...queryKeys.subscriptions.detail(id ?? ''), params],
     queryFn: async (): Promise<SubscriptionDetail> => {
-      const res = await subscriptionsApi.get(id as string);
+      const res = await subscriptionsApi.get(id as string, params);
       return unwrapData<SubscriptionDetail>(res);
     },
     enabled: Boolean(id),

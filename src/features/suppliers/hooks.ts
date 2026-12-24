@@ -80,10 +80,13 @@ export function useSetSupplierStatus() {
   });
 }
 
-export function useSupplierPassbook(id: string | undefined) {
+export function useSupplierPassbook(
+  id: string | undefined,
+  params?: { startDate?: string; endDate?: string },
+) {
   return useQuery({
-    queryKey: [...queryKeys.suppliers.detail(id ?? ''), 'passbook'],
-    queryFn: () => suppliersApi.passbook(id as string),
+    queryKey: [...queryKeys.suppliers.detail(id ?? ''), 'passbook', params],
+    queryFn: () => suppliersApi.passbook(id as string, params),
     enabled: !!id,
   });
 }

@@ -5,6 +5,12 @@ export type PermissionKey =
   | 'manifest.view_history'
   | 'manifest.update'
   | 'delivery_board.view'
+  | 'delivery.fulfill'
+  | 'delivery.instant'
+  | 'delivery.correct'
+  | 'delivery.reschedule'
+  | 'delivery.cancel'
+  | 'delivery.confirm'
   | 'collection.record'
   | 'collection.view_history'
   | 'customer.view_basic'
@@ -29,6 +35,12 @@ export const ALL_PERMISSIONS: PermissionDefinition[] = [
   { key: 'manifest.view_history', label: 'View manifest history', group: 'Manifests' },
   { key: 'manifest.update', label: 'Update manifest entries', group: 'Manifests' },
   { key: 'delivery_board.view', label: 'View delivery board', group: 'Deliveries' },
+  { key: 'delivery.fulfill', label: 'Fulfill assigned deliveries', group: 'Deliveries' },
+  { key: 'delivery.instant', label: 'Create instant deliveries', group: 'Deliveries' },
+  { key: 'delivery.correct', label: 'Correct delivery outcomes', group: 'Deliveries' },
+  { key: 'delivery.reschedule', label: 'Reschedule deliveries', group: 'Deliveries' },
+  { key: 'delivery.cancel', label: 'Cancel deliveries', group: 'Deliveries' },
+  { key: 'delivery.confirm', label: 'Bulk confirm deliveries', group: 'Deliveries' },
   { key: 'collection.record', label: 'Record milk collection', group: 'Collections' },
   { key: 'collection.view_history', label: 'View collection history', group: 'Collections' },
   { key: 'customer.view_basic', label: 'View basic customer info', group: 'Customers' },

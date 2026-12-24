@@ -17,6 +17,7 @@ import { cn, getErrorMessage, todayLocal, toLocalDateStr } from '@/lib/utils';
 import type { DeliveryBoardEntry, DeliverySessionState } from '@/types/delivery';
 import { areasApi } from '@/features/areas/api';
 import { deliveriesApi } from './api';
+import { useAuth } from '@/features/auth/auth-provider';
 import { useDeliveryBoard } from './hooks';
 import { DeliveryCard } from './components/delivery-card';
 import { DeliveryDetailsDrawer } from './components/delivery-details-drawer';
@@ -24,6 +25,7 @@ import { DeliveryFilters } from './components/delivery-filters';
 import { InstantDeliverySheet } from './components/instant-delivery-sheet';
 
 export default function DeliveriesPage() {
+  const { hasPermission } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const datePickerRef = useRef<HTMLInputElement>(null);
@@ -38,7 +40,7 @@ export default function DeliveriesPage() {
   const [instantOpen, setInstantOpen] = useState(false);
 
   const headerAction = useMemo(
-    () => (
+    () => hasPermission('delivery.instant') ? (
       <Button
         type="button"
         size="sm"
@@ -49,8 +51,8 @@ export default function DeliveriesPage() {
         <span className="sm:hidden">Instant</span>
         <span className="hidden sm:inline">Instant Delivery</span>
       </Button>
-    ),
-    [],
+    ) : null,
+    [hasPermission],
   );
   useRegisterHeaderAction(headerAction);
 
@@ -380,18 +382,18 @@ export default function DeliveriesPage() {
         hidden
       />
 
-      <InstantDeliverySheet
+      {hasPermission('delivery.instant') && <InstantDeliverySheet
         open={instantOpen}
         onOpenChange={setInstantOpen}
         defaultDate={date}
         defaultSlot={slot === 'morning' || slot === 'evening' ? slot : undefined}
-      />
+      />}
 
       {/* ── Delivery details drawer (bottom sheet on mobile, slide-over / sheet on desktop) ─────── */}
       <Sheet open={drawerEntries !== null} onOpenChange={(open) => { if (!open) setDrawerEntries(null); }}>
         <SheetContent side="bottom" className="overflow-hidden lg:w-[540px]">
           {drawerEntries && drawerEntries.length > 0 && (
-            <DeliveryDetailsDrawer entries={drawerEntries} date={date} onClose={() => setDrawerEntries(null)} />
+            <DeliveryDetailsDrawer key={drawerEntries.map((entry) => entry.id).join('|')} entries={drawerEntries} date={date} onClose={() => setDrawerEntries(null)} onSelectEntry={(entry) => setDrawerEntries([entry])} />
           )}
         </SheetContent>
       </Sheet>

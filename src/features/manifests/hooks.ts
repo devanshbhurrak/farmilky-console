@@ -2,6 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { toast } from 'sonner';
 import { queryKeys } from '@/lib/query-keys';
 import { getErrorMessage, normalizeList, unwrapData } from '@/lib/utils';
+import { ApiError } from '@/lib/api-client';
+import { useAuth } from '@/features/auth/auth-provider';
 import type { Manifest, ManifestListParams } from '@/types/manifest';
 import { manifestsApi, toManifest } from './api';
 import type { GenerateManifestRequest, ManifestEntryUpdate } from './api';
@@ -63,6 +65,7 @@ export function useResequenceManifest() {
 
 export function useUpdateManifestEntry() {
   const queryClient = useQueryClient();
+  const { refresh } = useAuth();
   return useMutation({
     mutationFn: ({
       manifestId,
@@ -77,7 +80,17 @@ export function useUpdateManifestEntry() {
       invalidateManifests(queryClient);
       toast.success('Entry updated');
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 403) {
+        void refresh();
+        toast.error('Permission denied. Access has been refreshed.');
+      } else if (err instanceof ApiError && err.status === 409) {
+        invalidateManifests(queryClient);
+        toast.error('Manifest changed. Review the latest state before trying again.');
+      } else {
+        toast.error(getErrorMessage(err));
+      }
+    },
   });
 }
 

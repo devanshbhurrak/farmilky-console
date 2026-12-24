@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { API_BASE } from '@/lib/api-client';
+import { API_BASE, ApiError } from '@/lib/api-client';
+import { useAuth } from '@/features/auth/auth-provider';
 import { queryKeys } from '@/lib/query-keys';
 import { getErrorMessage } from '@/lib/utils';
 import type { DeliveryBoardEntry } from '@/types/delivery';
@@ -13,6 +14,23 @@ import type { DeliverySessionState } from '@/types/delivery';
 export interface DeliveryBoardData {
   entries: DeliveryBoardEntry[];
   summary: { total: number; remainingDeliveries: number; delivered: number; pending: number };
+}
+
+function useOperationalError() {
+  const { refresh } = useAuth();
+  const queryClient = useQueryClient();
+  return (error: unknown) => {
+    if (error instanceof ApiError && error.status === 403) {
+      void refresh();
+      toast.error('Permission denied. Access has been refreshed.');
+    } else if (error instanceof ApiError && error.status === 409) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.deliveries.all() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all() });
+      toast.error('Delivery changed. Refresh the latest state before trying again.');
+    } else {
+      toast.error(getErrorMessage(error));
+    }
+  };
 }
 
 function toBoardData(response: unknown): DeliveryBoardData {
@@ -56,6 +74,7 @@ export function useDeliveryBoard(params: DeliveryBoardParams) {
  */
 export function useRecordDeliveryOutcome() {
   const queryClient = useQueryClient();
+  const handleError = useOperationalError();
   return useMutation({
     mutationFn: ({
       entry,
@@ -106,7 +125,7 @@ export function useRecordDeliveryOutcome() {
       }
       toast.success('Outcome recorded');
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: handleError,
   });
 }
 
@@ -147,18 +166,22 @@ export function useRecordOutcome() {
 
 export function useCorrectDelivery() {
   const queryClient = useQueryClient();
+  const handleError = useOperationalError();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: unknown }) => deliveriesApi.correctDelivery(id, data as never),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['subscriptions', 'delivery-board'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.deliveries.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.manifests.all() });
       toast.success('Delivery corrected');
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: handleError,
   });
 }
 
 export function useRescheduleDelivery() {
   const queryClient = useQueryClient();
+  const handleError = useOperationalError();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: unknown }) =>
       deliveriesApi.rescheduleDelivery(id, data as never),
@@ -166,19 +189,20 @@ export function useRescheduleDelivery() {
       queryClient.invalidateQueries({ queryKey: ['subscriptions', 'delivery-board'] });
       toast.success('Delivery rescheduled');
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: handleError,
   });
 }
 
 export function useCancelDelivery() {
   const queryClient = useQueryClient();
+  const handleError = useOperationalError();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: unknown }) => deliveriesApi.cancelDelivery(id, data as never),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscriptions', 'delivery-board'] });
       toast.success('Delivery cancelled');
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: handleError,
   });
 }
 
@@ -268,6 +292,7 @@ export function useDeliveryBoardSSE(enabled: boolean): void {
 
 export function useRecordInstantDelivery() {
   const queryClient = useQueryClient();
+  const handleError = useOperationalError();
   return useMutation({
     mutationFn: (data: RecordInstantDeliveryRequest) =>
       deliveriesApi.recordInstantDelivery(data),
@@ -279,6 +304,6 @@ export function useRecordInstantDelivery() {
       queryClient.invalidateQueries({ queryKey: queryKeys.products.all() });
       toast.success('Instant delivery recorded');
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: handleError,
   });
 }

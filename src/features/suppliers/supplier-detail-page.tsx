@@ -38,6 +38,7 @@ import {
   useSupplierPassbook,
   useUpdateSupplier,
 } from './hooks';
+import { useSupplierMonthlyCollectionTotal } from '@/features/milk-collections/hooks';
 import { SupplierForm } from './components/supplier-form';
 import type { SupplierInput } from './schemas';
 import type { LedgerEntry } from '@/types/customer';
@@ -107,6 +108,19 @@ function shiftMonth(monthKey: string, amount: number): string {
   const [year, month] = monthKey.split('-').map(Number);
   const shifted = new Date(year, month - 1 + amount, 1);
   return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getMonthDateRange(monthKey: string): { from: string; to: string } {
+  const [year, month] = monthKey.split('-').map(Number);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    return { from: '', to: '' };
+  }
+  const mm = String(month).padStart(2, '0');
+  const lastDay = new Date(year, month, 0).getDate();
+  return {
+    from: `${year}-${mm}-01`,
+    to: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`,
+  };
 }
 
 function InfoValue({
@@ -389,7 +403,6 @@ function TransactionRow({ entry }: { entry: LedgerEntry }) {
 export default function SupplierDetailPage() {
   const { id } = useParams();
   const { data: supplier, isLoading } = useSupplier(id);
-  const { data: passbook, isLoading: passbookLoading } = useSupplierPassbook(id);
   const updateMutation = useUpdateSupplier();
 
   const [editOpen, setEditOpen] = React.useState(false);
@@ -398,14 +411,28 @@ export default function SupplierDetailPage() {
   const [selectedMonth, setSelectedMonth] = React.useState(() => todayLocal().slice(0, 7));
   const [monthPickerOpen, setMonthPickerOpen] = React.useState(false);
 
+  const [selectedYear, selectedMonthNumber] = selectedMonth.split('-').map(Number);
+  const selectedMonthLabel = formatMonthLabel(selectedMonth);
+  const { from: monthStart, to: monthEnd } = React.useMemo(
+    () => getMonthDateRange(selectedMonth),
+    [selectedMonth],
+  );
+  const { data: passbook, isLoading: passbookLoading } = useSupplierPassbook(
+    id,
+    monthStart && monthEnd ? { startDate: monthStart, endDate: monthEnd } : undefined,
+  );
+  const {
+    data: monthlyCollectionData,
+    isPending: monthlyCollectionPending,
+    isError: monthlyCollectionError,
+    refetch: refetchMonthlyCollection,
+  } = useSupplierMonthlyCollectionTotal(id, monthStart, monthEnd);
+
   async function handleEdit(values: SupplierInput) {
     if (!id) return;
     await updateMutation.mutateAsync({ id, data: values });
     setEditOpen(false);
   }
-
-  const [selectedYear, selectedMonthNumber] = selectedMonth.split('-').map(Number);
-  const selectedMonthLabel = formatMonthLabel(selectedMonth);
   const selectedMonthEntries = React.useMemo(
     () => (passbook ?? [])
       .filter((entry) => getMonthKey(entry.date) === selectedMonth)
@@ -648,7 +675,31 @@ export default function SupplierDetailPage() {
       <Card className="overflow-hidden rounded-2xl border-slate-200/80 shadow-sm">
         <CardContent className="p-0">
           <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <h2 className="text-base font-semibold tracking-tight text-slate-900">Transactions</h2>
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-slate-900">Transactions</h2>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                <span className="font-medium text-slate-600">Milk collected:</span>
+                {monthlyCollectionPending ? (
+                  <span className="text-slate-400">Loading…</span>
+                ) : monthlyCollectionError ? (
+                  <span className="inline-flex items-center gap-1.5 text-rose-600">
+                    <span>Unable to load</span>
+                    <button
+                      type="button"
+                      onClick={() => void refetchMonthlyCollection()}
+                      className="font-medium underline underline-offset-2 hover:text-rose-700"
+                    >
+                      Retry
+                    </button>
+                  </span>
+                ) : (
+                  <span className="font-semibold tabular-nums text-slate-900">
+                    {Number(monthlyCollectionData?.aggregates?.totalLiters ?? 0).toFixed(2)} L
+                  </span>
+                )}
+                <span className="text-slate-400">· {selectedMonthLabel} · Confirmed collections</span>
+              </div>
+            </div>
 
             <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
               <Button

@@ -106,7 +106,6 @@ export function DataTable<T>({
     );
   }
 
-  const visibleColumns = columns.filter((col) => !col.hideOnMobile);
   const desktopColumns = columns;
 
   return (

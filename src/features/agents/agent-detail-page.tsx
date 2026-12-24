@@ -13,7 +13,7 @@ import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { FormSection } from '@/components/form/form-field';
 import { StatusBadge } from '@/components/data/status-badge';
 import { queryKeys } from '@/lib/query-keys';
-import { formatDate, getId } from '@/lib/utils';
+import { formatDate } from '@/lib/utils';
 import { agentsApi } from './api';
 import { useAgent, useDeleteAgent, useSetAgentStatus, useUpdateAgent, useUpdateAgentDeliveryConfig } from './hooks';
 import { AgentForm } from './components/agent-form';

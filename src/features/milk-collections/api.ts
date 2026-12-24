@@ -10,6 +10,13 @@ import type {
 } from '@/types/supplier';
 import { normalizeList, unwrapData } from '@/lib/utils';
 
+export interface CollectionHistoryAggregates {
+  totalLiters: number;
+  totalAmount: number;
+  avgFat: number | null;
+  avgSnf: number | null;
+}
+
 export interface CollectionHistoryParams {
   supplierId?: string;
   from?: string;
@@ -81,7 +88,13 @@ export const milkApi = {
       res as { success?: boolean; data?: { confirmed: number; skipped: number; date: string } },
     );
   },
-  history: async (params: CollectionHistoryParams): Promise<{ items: MilkCollection[]; meta: { total: number; page: number; limit: number; totalPages: number } }> => {
+  history: async (
+    params: CollectionHistoryParams,
+  ): Promise<{
+    items: MilkCollection[];
+    meta: { total: number; page: number; limit: number; totalPages: number };
+    aggregates?: CollectionHistoryAggregates;
+  }> => {
     const res = await api.get<unknown>('/api/milk-collections', {
       supplierId: params.supplierId,
       startDate: params.from || undefined,
@@ -91,7 +104,12 @@ export const milkApi = {
       limit: params.limit,
     });
     const { items, meta } = normalizeList<MilkCollection>(res, ['collections']);
-    return { items, meta };
+    const raw = res as {
+      aggregates?: CollectionHistoryAggregates;
+      data?: { aggregates?: CollectionHistoryAggregates };
+    };
+    const aggregates = raw?.aggregates ?? raw?.data?.aggregates;
+    return { items, meta, aggregates };
   },
   suppliersLite: async (): Promise<Supplier[]> => {
     const res = await api.get<unknown>('/api/suppliers', { limit: 100 });

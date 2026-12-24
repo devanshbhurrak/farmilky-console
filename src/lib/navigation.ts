@@ -9,7 +9,6 @@ import {
   ClipboardList,
   Wallet,
   Receipt,
-  Scale,
   Landmark,
   MapPin,
   UserCog,
