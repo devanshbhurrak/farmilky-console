@@ -31,7 +31,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loadSession = React.useCallback(async () => {
     try {
       const profile = await authApi.profile();
-      if (profile && !PORTAL_ROLES.has(profile.role)) {
+      if (profile && (profile.isActive === false || !PORTAL_ROLES.has(profile.role))) {
         setUser(null);
         setPermissions([]);
         return;
@@ -55,7 +55,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   React.useEffect(() => {
-    loadSession();
+    void loadSession();
+    const refreshAfterDenial = () => void loadSession();
+    window.addEventListener('auth:financial-denied', refreshAfterDenial);
+    return () => window.removeEventListener('auth:financial-denied', refreshAfterDenial);
   }, [loadSession]);
 
   React.useEffect(() => {

@@ -104,6 +104,10 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   }
 
   if (!response.ok) {
+    if (response.status === 403 && init.method && init.method !== 'GET' &&
+        /^\/api\/(?:payments|transactions|deliveries|invoices|returns|users\/admin\/[^/]+\/adjustments)(?:\/|$)/.test(path)) {
+      window.dispatchEvent(new Event('auth:financial-denied'));
+    }
     const message =
       (typeof data === 'object' && data && 'message' in data
         ? String((data as { message: unknown }).message)

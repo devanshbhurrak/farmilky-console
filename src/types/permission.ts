@@ -41,7 +41,7 @@ export const ALL_PERMISSIONS: PermissionDefinition[] = [
   { key: 'delivery.reschedule', label: 'Reschedule deliveries', group: 'Deliveries' },
   { key: 'delivery.cancel', label: 'Cancel deliveries', group: 'Deliveries' },
   { key: 'delivery.confirm', label: 'Bulk confirm deliveries', group: 'Deliveries' },
-  { key: 'collection.record', label: 'Record milk collection', group: 'Collections' },
+  { key: 'collection.record', label: 'Collect payments for assigned deliveries', group: 'Collections' },
   { key: 'collection.view_history', label: 'View collection history', group: 'Collections' },
   { key: 'customer.view_basic', label: 'View basic customer info', group: 'Customers' },
   { key: 'area.view', label: 'View areas', group: 'Areas' },

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Phone, MapPin, Check, X, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,15 @@ const FAILURE_REASONS = [
 ] as const;
 
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+interface CorrectionLine {
+  id: string;
+  productId: string | null;
+  variantId: string | null;
+  productName: string;
+  quantity: string;
+  deliveredQuantity: string | null;
+}
 
 export interface DrawerItemOutcome extends DeliveryItemOutcome {
   uniqueItemId: string;
@@ -48,7 +57,9 @@ export function DeliveryDetailsDrawer({
   const firstEntry = activeEntries[0];
   const recordOutcome = useRecordDeliveryOutcome();
   const correctDelivery = useCorrectDelivery();
+  const correctionSubmitting = useRef(false);
   const { hasPermission } = useAuth();
+  const canCollect = hasPermission('collection.record');
   const canWriteOutcome = activeEntries.every((item) =>
     hasPermission(item.type === 'instant' ? 'delivery.instant' : 'delivery.fulfill') &&
     item.deliveryStatus === 'pending',
@@ -59,7 +70,12 @@ export function DeliveryDetailsDrawer({
   const [correctionStatus, setCorrectionStatus] = useState('delivered');
   const [correctionQuantity, setCorrectionQuantity] = useState('');
   const [correctionReason, setCorrectionReason] = useState('');
+  const [correctionQuantities, setCorrectionQuantities] = useState<Record<string, string>>({});
   const correctionDetail = useDelivery(correctionOpen && canCorrect ? firstEntry.deliveryId ?? null : null);
+  const correctionLines = (correctionDetail.data?.items ?? []) as CorrectionLine[];
+  const itemizedCorrection = correctionLines.length > 1;
+  const chargeableCorrection = ['delivered', 'partial', 'extra'].includes(correctionStatus);
+  const correctionLineValue = (line: CorrectionLine) => correctionQuantities[line.id] ?? line.deliveredQuantity ?? '0';
 
   const [items, setItems] = useState<DrawerItemOutcome[]>(() => {
     return activeEntries.flatMap((e, entryIdx) => {
@@ -380,7 +396,7 @@ export function DeliveryDetailsDrawer({
       return;
     }
 
-    if (collectPayment) {
+    if (canCollect && collectPayment) {
       const amount = Number(paymentAmountValue);
       if (!Number.isFinite(amount) || amount <= 0) {
         setError('Enter a valid payment amount');
@@ -475,7 +491,7 @@ export function DeliveryDetailsDrawer({
         // untouched; they should only be saved once actually handled.
         .filter((group) => !(group.e.id.startsWith('extra-') && group.entryOutcomeStatus === 'pending'));
 
-      const requestedPayment = collectPayment ? Number(paymentAmountValue) : 0;
+      const requestedPayment = canCollect && collectPayment ? Number(paymentAmountValue) : 0;
       let paymentRemaining = requestedPayment;
       const paymentByEntry = new Map<string, number>();
       if (paymentRemaining > 0) {
@@ -555,7 +571,7 @@ export function DeliveryDetailsDrawer({
             }, 0),
             items: itemsPayload,
             paymentMode:
-              isExtraEntry || collectPayment ? 'pay_at_delivery' : 'subscription_ledger',
+              isExtraEntry || (canCollect && collectPayment) ? 'pay_at_delivery' : 'subscription_ledger',
             paymentReceived: paymentReceivedPayload,
             reason: ((entryOutcomeStatus as string) === 'failed' || (entryOutcomeStatus as string) === 'skipped') ? firstFailedReason : undefined,
             notes: otherNote || '',
@@ -575,19 +591,33 @@ export function DeliveryDetailsDrawer({
 
   const handleCorrection = async () => {
     const detail = correctionDetail.data?.delivery as { version?: number } | undefined;
-    if (!canCorrect || !firstEntry.deliveryId || !Number.isInteger(detail?.version)) return;
+    if (!canCorrect || correctionSubmitting.current || !firstEntry.deliveryId || !Number.isInteger(detail?.version)) return;
     const quantity = Number(correctionQuantity);
-    if (!correctionReason.trim() || !correctionQuantity.trim() || !Number.isFinite(quantity) || quantity < 0) {
+    if (!correctionReason.trim() || (!itemizedCorrection && (!correctionQuantity.trim() || !Number.isFinite(quantity) || quantity < 0))) {
       setError('Enter a reason and a valid corrected quantity.');
       return;
     }
+    const correctedItems = correctionLines.map(line => ({
+      productId: line.productId,
+      ...(line.variantId ? { variantId: line.variantId } : {}),
+      quantity: Number(line.quantity),
+      deliveredQuantity: chargeableCorrection ? Number(correctionLineValue(line)) : 0,
+    }));
+    if (itemizedCorrection && correctedItems.some((item, index) => !item.productId ||
+      !Number.isFinite(item.quantity) || item.quantity <= 0 ||
+      !Number.isFinite(item.deliveredQuantity) || item.deliveredQuantity < 0 ||
+      (chargeableCorrection && !correctionLineValue(correctionLines[index]).trim()))) {
+      setError('Enter a valid corrected quantity for every delivery item.');
+      return;
+    }
     setError(null);
+    correctionSubmitting.current = true;
     try {
       await correctDelivery.mutateAsync({
         id: firstEntry.deliveryId,
         data: {
           status: correctionStatus,
-          actualQuantity: quantity,
+          ...(itemizedCorrection ? { items: correctedItems } : { actualQuantity: quantity }),
           reason: correctionReason.trim(),
           expectedVersion: detail!.version!,
         },
@@ -595,6 +625,8 @@ export function DeliveryDetailsDrawer({
       onClose();
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      correctionSubmitting.current = false;
     }
   };
 
@@ -963,7 +995,7 @@ export function DeliveryDetailsDrawer({
           )}
 
           {/* ── Spot Payment Section (When delivering) ──────────────── */}
-          {hasDelivered && (
+          {hasDelivered && canCollect && (
             <div className="mt-3 pt-2.5 border-t border-slate-100">
               <div className="flex items-center justify-between gap-2">
                 <label className="flex min-w-0 items-center gap-2">
@@ -1044,13 +1076,21 @@ export function DeliveryDetailsDrawer({
             <Button type="button" variant="outline" className="w-full" onClick={() => {
               setCorrectionStatus(firstEntry.deliveryStatus);
               setCorrectionQuantity(String(firstEntry.actualQuantity ?? firstEntry.scheduledQuantity ?? 0));
+              setCorrectionQuantities({});
               setCorrectionOpen((open) => !open);
             }}>Correct delivery</Button>
             {correctionOpen && <div className="space-y-2 rounded border p-3">
               <select aria-label="Corrected delivery status" value={correctionStatus} onChange={(event) => setCorrectionStatus(event.target.value)} className="w-full rounded border p-2">
                 {['delivered', 'partial', 'extra', 'failed', 'skipped', 'missed'].map((status) => <option key={status} value={status}>{status}</option>)}
               </select>
-              <Input aria-label="Corrected quantity" type="number" min="0" step="any" value={correctionQuantity} onChange={(event) => setCorrectionQuantity(event.target.value)} />
+              {itemizedCorrection ? correctionLines.map((line, index) => (
+                <label key={line.id} className="block space-y-1 text-xs">
+                  <span>{line.productName}</span>
+                  <Input aria-label={`Corrected quantity for item ${index + 1}: ${line.productName}`} type="number" min="0" step="any"
+                    value={chargeableCorrection ? correctionLineValue(line) : '0'} disabled={!chargeableCorrection}
+                    onChange={(event) => setCorrectionQuantities({ ...correctionQuantities, [line.id]: event.target.value })} />
+                </label>
+              )) : <Input aria-label="Corrected quantity" type="number" min="0" step="any" value={correctionQuantity} onChange={(event) => setCorrectionQuantity(event.target.value)} />}
               <Input aria-label="Correction reason" value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} placeholder="Reason for correction" />
               <Button type="button" className="w-full" disabled={correctionDetail.isFetching || !correctionDetail.data || correctDelivery.isPending} onClick={() => void handleCorrection()}>
                 {correctDelivery.isPending ? 'Saving…' : 'Save correction'}

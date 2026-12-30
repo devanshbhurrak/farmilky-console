@@ -118,17 +118,8 @@ export const paymentsApi = {
   deletePayment: (id: string) =>
     api.delete<{ success: boolean }>(`/api/payments/admin/${id}`),
 
-  /** Tolerates 404 (already synced / voided entries). Returns null when missing. */
-  updatePayment: async (refId: string, data: UpdatePaymentInput): Promise<unknown> => {
-    try {
-      return await api.put<{ success: boolean; data: unknown }>(`/api/payments/admin/${refId}`, data);
-    } catch (err) {
-      if (err !== null && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 404) {
-        return null;
-      }
-      throw err;
-    }
-  },
+  updatePayment: (id: string, data: UpdatePaymentInput) =>
+    api.put<{ success: boolean; data: unknown }>(`/api/payments/admin/${id}`, data),
 
   passbook: (userId: string, params?: PassbookParams) =>
     api.get<{ success: boolean; data: unknown }>(

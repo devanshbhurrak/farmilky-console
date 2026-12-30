@@ -1,3 +1,4 @@
+import { usePermission } from '@/hooks/use-permission';
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
@@ -103,7 +104,9 @@ export function InstantDeliverySheet({
   const [discountType, setDiscountType] = useState<'flat' | 'percent'>('flat');
   const [discountValue, setDiscountValue] = useState('');
   const [paymentMode, setPaymentMode] = useState<'pay_at_delivery' | 'subscription_ledger' | 'prepaid'>('pay_at_delivery');
-  const [collectPaymentNow, setCollectPaymentNow] = useState(false);
+  const canCollect = usePermission('collection.record');
+  const [paymentSelected, setCollectPaymentNow] = useState(false);
+  const collectPaymentNow = canCollect && paymentSelected;
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentAmountDirty, setPaymentAmountDirty] = useState(false);
@@ -821,7 +824,7 @@ export function InstantDeliverySheet({
               </div>
             )}
 
-            <div className="space-y-2.5 rounded-lg border bg-muted/20 p-3">
+            {canCollect && <div className="space-y-2.5 rounded-lg border bg-muted/20 p-3">
               <label className="flex min-h-[28px] cursor-pointer items-center gap-2.5 text-xs font-medium">
                 <input
                   type="checkbox"
@@ -878,7 +881,7 @@ export function InstantDeliverySheet({
                   </div>
                 </div>
               )}
-            </div>
+            </div>}
 
             <div>
               <Label className="text-xs">Notes (optional)</Label>
