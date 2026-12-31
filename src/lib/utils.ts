@@ -42,11 +42,92 @@ export function formatNumber(value: number | string | null | undefined, digits =
   return n.toLocaleString('en-IN', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 }
 
+const UNIT_ALIASES: Record<string, string> = {
+  l: 'L',
+  liter: 'L',
+  litre: 'L',
+  liters: 'L',
+  litres: 'L',
+  ml: 'ml',
+  milliliter: 'ml',
+  millilitre: 'ml',
+  milliliters: 'ml',
+  millilitres: 'ml',
+  kg: 'kg',
+  kilogram: 'kg',
+  kilograms: 'kg',
+  g: 'g',
+  gm: 'g',
+  gms: 'g',
+  gram: 'g',
+  grams: 'g',
+  unit: 'unit',
+  units: 'unit',
+  pc: 'unit',
+  pcs: 'unit',
+  packet: 'unit',
+  packets: 'unit',
+};
+
+export function normalizeUnit(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  return UNIT_ALIASES[trimmed.toLowerCase()] ?? trimmed;
+}
+
+export function formatQuantity(
+  value: number | string | null | undefined,
+  unit?: string | null,
+): string {
+  if (value === null || value === undefined || value === '') return '';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '';
+  const rounded = Math.round((n + Number.EPSILON) * 1000) / 1000;
+  const numStr = rounded.toLocaleString('en-IN', {
+    maximumFractionDigits: 3,
+    minimumFractionDigits: 0,
+  });
+  const normalized = normalizeUnit(unit);
+  return normalized ? `${numStr} ${normalized}` : numStr;
+}
+
+const IST_TIME_ZONE = 'Asia/Kolkata';
+
+const istDatePartsFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: IST_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 export function formatDate(value: string | Date | null | undefined): string {
   if (!value) return '—';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    const dateOnlyMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnlyMatch) {
+      const y = Number(dateOnlyMatch[1]);
+      const m = Number(dateOnlyMatch[2]);
+      const day = Number(dateOnlyMatch[3]);
+      const d = new Date(Date.UTC(y, m - 1, day, 12, 0, 0));
+      if (Number.isNaN(d.getTime())) return '—';
+      return d.toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+    }
+  }
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: IST_TIME_ZONE,
+  });
 }
 
 export function formatDateTime(value: string | Date | null | undefined): string {
@@ -60,11 +141,56 @@ export function formatTime(value: string | Date | null | undefined): string {
   if (!value) return '—';
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  return d.toLocaleTimeString('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: IST_TIME_ZONE,
+  });
 }
 
+/** Current YYYY-MM-DD in IST (Asia/Kolkata), independent of browser timezone. */
 export function todayLocal(): string {
-  return toLocalDateStr(new Date());
+  return toISTDateStr(new Date());
+}
+
+/** Current { year, month (1-12) } in IST (Asia/Kolkata). */
+export function currentISTYearMonth(): { year: number; month: number } {
+  const [year, month] = todayLocal().split('-').map(Number);
+  return { year, month };
+}
+
+/** Convert a Date or ISO timestamp into an IST YYYY-MM-DD date string. */
+export function toISTDateStr(value: Date | string): string {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const d = new Date(trimmed);
+    if (Number.isNaN(d.getTime())) return '';
+    return istDatePartsFormatter.format(d);
+  }
+  if (Number.isNaN(value.getTime())) return '';
+  return istDatePartsFormatter.format(value);
+}
+
+/** Extract YYYY-MM month key in IST (handles date-only strings and timestamps). */
+export function getMonthKeyIST(value: string | Date | null | undefined): string {
+  if (!value) return 'undated';
+  const dateKey = toISTDateStr(value);
+  if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return 'undated';
+  return dateKey.slice(0, 7);
+}
+
+/** Inclusive YYYY-MM-DD bounds for a calendar year and 1-indexed month (UTC/leap-safe). */
+export function getMonthBounds(year: number, month: number): { from: string; to: string } {
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    return { from: '', to: '' };
+  }
+  const mm = String(month).padStart(2, '0');
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return {
+    from: `${year}-${mm}-01`,
+    to: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`,
+  };
 }
 
 export function toLocalDateStr(d: Date): string {

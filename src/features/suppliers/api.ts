@@ -1,6 +1,6 @@
 import { api } from '@/lib/api-client';
 import { getId, normalizeList, unwrapData } from '@/lib/utils';
-import type { LedgerEntry } from '@/types/customer';
+import type { CollectionMeta, LedgerEntry, LedgerEntryItem } from '@/types/customer';
 import type { Supplier, SupplierListParams } from '@/types/supplier';
 
 type RawRecord = Record<string, unknown>;
@@ -86,15 +86,66 @@ function toPassbookEntry(raw: unknown, index: number): LedgerEntry {
   const o = (raw ?? {}) as RawRecord;
   const amount = Number(o.amount ?? 0);
   const rawType = String(o.type ?? o.entryType ?? (amount < 0 ? 'credit' : 'debit')).toLowerCase();
+  const items: LedgerEntryItem[] = Array.isArray(o.items)
+    ? o.items
+        .filter((item): item is RawRecord => Boolean(item && typeof item === 'object'))
+        .map((item) => ({
+          description: typeof item.description === 'string' && item.description.trim()
+            ? item.description.trim()
+            : typeof item.productName === 'string' && item.productName.trim()
+              ? item.productName.trim()
+              : 'Item',
+          productId: typeof item.productId === 'string' ? item.productId : null,
+          productName: typeof item.productName === 'string' ? item.productName : null,
+          variantLabel: typeof item.variantLabel === 'string' ? item.variantLabel : null,
+          quantity:
+            item.quantity !== null && item.quantity !== undefined && item.quantity !== '' && Number.isFinite(Number(item.quantity))
+              ? Number(item.quantity)
+              : null,
+          unit: typeof item.unit === 'string' && item.unit.trim() ? item.unit.trim() : null,
+          rate:
+            item.rate !== null && item.rate !== undefined && item.rate !== '' && Number.isFinite(Number(item.rate))
+              ? Number(item.rate)
+              : null,
+          amount: Number.isFinite(Number(item.amount)) ? Number(item.amount) : 0,
+        }))
+    : [];
+  const rawMeta = o.collectionMeta && typeof o.collectionMeta === 'object' ? (o.collectionMeta as RawRecord) : null;
+  const collectionMeta: CollectionMeta | null = rawMeta
+    ? {
+        session: typeof rawMeta.session === 'string' ? rawMeta.session : null,
+        actualQty:
+          rawMeta.actualQty !== null && rawMeta.actualQty !== undefined && Number.isFinite(Number(rawMeta.actualQty))
+            ? Number(rawMeta.actualQty)
+            : null,
+        unit: typeof rawMeta.unit === 'string' ? rawMeta.unit : null,
+        ratePerLiter:
+          rawMeta.ratePerLiter !== null && rawMeta.ratePerLiter !== undefined && Number.isFinite(Number(rawMeta.ratePerLiter))
+            ? Number(rawMeta.ratePerLiter)
+            : null,
+        fatContent:
+          rawMeta.fatContent !== null && rawMeta.fatContent !== undefined && Number.isFinite(Number(rawMeta.fatContent))
+            ? Number(rawMeta.fatContent)
+            : null,
+        snf:
+          rawMeta.snf !== null && rawMeta.snf !== undefined && Number.isFinite(Number(rawMeta.snf))
+            ? Number(rawMeta.snf)
+            : null,
+        status: typeof rawMeta.status === 'string' ? rawMeta.status : null,
+      }
+    : null;
   return {
     id: getId(raw) || `supplier-ledger-${index}`,
-    date: String(o.date ?? o.createdAt ?? new Date().toISOString()),
+    date: String(o.effectiveDate ?? o.date ?? o.createdAt ?? new Date().toISOString()),
     description: String(o.description ?? o.notes ?? o.category ?? 'Entry'),
     category: o.category !== undefined ? String(o.category) : undefined,
+    txnType: typeof o.txnType === 'string' ? o.txnType : null,
     type: rawType.includes('credit') ? 'credit' : 'debit',
     amount: Math.abs(Number.isNaN(amount) ? 0 : amount),
     transactionId: ((o.transactionId as string | null | undefined) ?? (o.transactionRef as string | null | undefined)) ?? null,
     notes: (o.notes as string | null | undefined) ?? null,
+    items,
+    collectionMeta,
   };
 }
 
@@ -166,40 +217,36 @@ export const suppliersApi = {
   },
 
   async passbook(id: string, params?: { startDate?: string; endDate?: string }): Promise<LedgerEntry[]> {
-    try {
-      const hasRange = Boolean(params?.startDate && params?.endDate);
-      const allEntries: LedgerEntry[] = [];
-      let page = 1;
+    const hasRange = Boolean(params?.startDate && params?.endDate);
+    const allEntries: LedgerEntry[] = [];
+    let page = 1;
 
-      while (true) {
-        const res = await api.get<unknown>(`/api/suppliers/${id}/passbook`, {
-          startDate: params?.startDate || undefined,
-          endDate: params?.endDate || undefined,
-          page: hasRange ? page : undefined,
-          limit: hasRange ? 100 : undefined,
-        });
-        if (!res || typeof res !== 'object') break;
-        const root = res as RawRecord;
-        const payload = (root.data ?? root) as unknown;
-        const arr = Array.isArray(payload)
-          ? payload
-          : payload && typeof payload === 'object' && Array.isArray((payload as RawRecord).entries)
-            ? ((payload as RawRecord).entries as unknown[])
-            : [];
-        allEntries.push(...arr.map((item, idx) => toPassbookEntry(item, allEntries.length + idx)));
+    while (true) {
+      const res = await api.get<unknown>(`/api/suppliers/${id}/passbook`, {
+        startDate: params?.startDate || undefined,
+        endDate: params?.endDate || undefined,
+        page: hasRange ? page : undefined,
+        limit: hasRange ? 100 : undefined,
+      });
+      if (!res || typeof res !== 'object') break;
+      const root = res as RawRecord;
+      const payload = (root.data ?? root) as unknown;
+      const arr = Array.isArray(payload)
+        ? payload
+        : payload && typeof payload === 'object' && Array.isArray((payload as RawRecord).entries)
+          ? ((payload as RawRecord).entries as unknown[])
+          : [];
+      allEntries.push(...arr.map((item, idx) => toPassbookEntry(item, allEntries.length + idx)));
 
-        const meta = (root.meta ?? (payload && typeof payload === 'object' ? (payload as RawRecord).meta : undefined)) as
-          | RawRecord
-          | undefined;
-        const totalPages = Number(meta?.totalPages ?? 1);
-        if (!hasRange || page >= totalPages || arr.length === 0) break;
-        page += 1;
-      }
-
-      return allEntries;
-    } catch {
-      return [];
+      const meta = (root.meta ?? (payload && typeof payload === 'object' ? (payload as RawRecord).meta : undefined)) as
+        | RawRecord
+        | undefined;
+      const totalPages = Number(meta?.totalPages ?? 1);
+      if (!hasRange || page >= totalPages || arr.length === 0) break;
+      page += 1;
     }
+
+    return allEntries;
   },
 
   async collectionTotal(supplierId: string, from?: string, to?: string): Promise<{

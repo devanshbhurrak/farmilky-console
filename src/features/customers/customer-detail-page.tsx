@@ -39,7 +39,7 @@ import { StatusBadge } from '@/components/data/status-badge';
 import { FormField } from '@/components/form/form-field';
 import { api } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import { cn, formatCurrency, getErrorMessage, getId, getName, normalizeList, shortId, titleCase } from '@/lib/utils';
+import { cn, currentISTYearMonth, formatCurrency, getErrorMessage, getId, getName, normalizeList, shortId, titleCase, todayLocal } from '@/lib/utils';
 import { useCustomer, useDeleteCustomer, useUpdateCustomer } from './hooks';
 import { customersApi } from './api';
 import { CustomerForm } from './components/customer-form';
@@ -82,7 +82,7 @@ function SubscribeDialog({ userId, open, onOpenChange }: { userId: string; open:
 
   const form = useForm<SubscribeValues>({
     resolver: zodResolver(subscribeSchema) as unknown as Resolver<SubscribeValues>,
-    defaultValues: { productId: '', quantityPerDelivery: 1, startDate: new Date().toISOString().slice(0, 10), deliverySlot: 'morning' },
+    defaultValues: { productId: '', quantityPerDelivery: 1, startDate: todayLocal(), deliverySlot: 'morning' },
   });
 
   const createSub = useMutation({
@@ -276,9 +276,15 @@ export default function CustomerDetailPage() {
   const [adjustOpen, setAdjustOpen] = React.useState(false);
   const [tab, setTab] = React.useState('ledger');
 
-  const now = new Date();
-  const [month, setMonth] = React.useState(now.getMonth() + 1);
-  const [year, setYear] = React.useState(now.getFullYear());
+  const currentYM = React.useMemo(() => currentISTYearMonth(), []);
+  const [month, setMonth] = React.useState(currentYM.month);
+  const [year, setYear] = React.useState(currentYM.year);
+  const yearOptions = React.useMemo(() => {
+    const years = new Set<number>();
+    for (let y = currentYM.year - 10; y <= currentYM.year + 2; y += 1) years.add(y);
+    years.add(year);
+    return [...years].filter(Number.isFinite).sort((a, b) => b - a);
+  }, [currentYM.year, year]);
 
   const { data: areasRes } = useQuery({
     queryKey: queryKeys.areas.list(),
@@ -483,7 +489,7 @@ export default function CustomerDetailPage() {
                 ))}
               </Select>
               <Select value={String(year)} onChange={(e) => setYear(Number(e.target.value))} aria-label="Ledger year">
-                {[now.getFullYear() - 2, now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => (
+                {yearOptions.map((y) => (
                   <option key={y} value={String(y)}>
                     {y}
                   </option>
@@ -502,6 +508,10 @@ export default function CustomerDetailPage() {
         <TabsContent value="balance">
           <CustomerBalanceTab
             userId={getId(customer)}
+            month={month}
+            year={year}
+            onMonthChange={setMonth}
+            onYearChange={setYear}
             onCollect={() => setCollectOpen(true)}
             onAdjust={() => setAdjustOpen(true)}
           />

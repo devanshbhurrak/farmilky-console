@@ -1,12 +1,15 @@
 import { api } from '@/lib/api-client';
-import { getId, normalizeList, unwrapData } from '@/lib/utils';
+import { currentISTYearMonth, getId, getMonthBounds, normalizeList, unwrapData } from '@/lib/utils';
 import type { Area } from '@/types/area';
 import type {
   Customer,
   CustomerLedger,
   CustomerListParams,
   LedgerEntry,
+  LedgerEntryItem,
   LedgerSummary,
+  ProductQuantityTotal,
+  UnitQuantityTotal,
 } from '@/types/customer';
 import type { Order } from '@/types/order';
 import type { Product } from '@/types/product';
@@ -64,6 +67,26 @@ function stringOrNull(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
 }
 
+export function toLedgerEntryItem(raw: unknown): LedgerEntryItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as RawRecord;
+  const qty = finiteNumber(o.quantity);
+  const rate = finiteNumber(o.rate);
+  const amount = finiteNumber(o.amount) ?? 0;
+  const productName = stringOrNull(o.productName);
+  const description = stringOrNull(o.description) ?? productName ?? 'Item';
+  return {
+    description,
+    productId: stringOrNull(o.productId),
+    productName,
+    variantLabel: stringOrNull(o.variantLabel),
+    quantity: qty ?? null,
+    unit: stringOrNull(o.unit),
+    rate: rate ?? null,
+    amount,
+  };
+}
+
 export function toLedgerEntry(raw: unknown, index: number): LedgerEntry {
   const o = (raw ?? {}) as RawRecord;
   const amount = Number(o.amount ?? 0);
@@ -77,11 +100,15 @@ export function toLedgerEntry(raw: unknown, index: number): LedgerEntry {
         ? 'credit'
         : 'debit';
   const txnType = stringOrNull(o.txnType);
+  const items = Array.isArray(o.items)
+    ? (o.items.map(toLedgerEntryItem).filter(Boolean) as LedgerEntryItem[])
+    : [];
   return {
     id: getId(raw) || `ledger-${index}`,
     date: String(o.effectiveDate ?? o.date ?? o.receivedDate ?? o.createdAt ?? new Date().toISOString()),
     description: String(o.description ?? o.notes ?? o.category ?? o.txnCategory ?? 'Entry'),
     category: stringOrNull(o.category) ?? stringOrNull(o.txnCategory) ?? txnType ?? undefined,
+    txnType,
     type,
     amount: Math.abs(Number.isNaN(amount) ? 0 : amount),
     transactionId: stringOrNull(o.paymentRef) ?? stringOrNull(o.transactionId) ?? stringOrNull(o.txnNumber),
@@ -90,8 +117,9 @@ export function toLedgerEntry(raw: unknown, index: number): LedgerEntry {
     // Only `payment` entries are editable through the payments API; delivery
     // and adjustment rows must be changed through their own modules.
     isEditable: txnType === 'payment' && o.status !== 'voided' && o.status !== 'deleted',
-    referenceId: o.referenceId !== undefined ? String(o.referenceId) : null,
+    referenceId: stringOrNull(o.referenceId),
     paymentType: stringOrNull(o.paymentMethod) ?? stringOrNull(o.paymentType),
+    items,
   };
 }
 
@@ -117,11 +145,37 @@ function buildLedgerSummary(
   const credit = roundMoney(finiteNumber(o.credit) ?? computedCredit);
   const count = finiteNumber(o.count) ?? entries.length;
   const rawPeriod = (o.period && typeof o.period === 'object' ? o.period : {}) as RawRecord;
+  const unitTotals: UnitQuantityTotal[] = Array.isArray(o.unitTotals)
+    ? o.unitTotals
+        .filter((u): u is RawRecord => Boolean(u && typeof u === 'object'))
+        .map((u) => ({
+          unit: stringOrNull(u.unit),
+          quantity: finiteNumber(u.quantity) ?? 0,
+        }))
+        .filter((u) => u.quantity > 0)
+    : [];
+  const productTotals: ProductQuantityTotal[] = Array.isArray(o.productTotals)
+    ? o.productTotals
+        .filter((p): p is RawRecord => Boolean(p && typeof p === 'object'))
+        .map((p) => ({
+          productId: stringOrNull(p.productId),
+          productName: stringOrNull(p.productName) ?? 'Item',
+          variantLabel: stringOrNull(p.variantLabel),
+          unit: stringOrNull(p.unit),
+          quantity: finiteNumber(p.quantity) ?? 0,
+          amount: finiteNumber(p.amount) ?? 0,
+        }))
+        .filter((p) => p.quantity > 0)
+    : [];
   return {
     debit,
     credit,
     net: roundMoney(finiteNumber(o.net) ?? debit - credit),
     count,
+    deliveryCount: finiteNumber(o.deliveryCount),
+    deliveryCharges: finiteNumber(o.deliveryCharges),
+    unitTotals,
+    productTotals,
     period: {
       month: finiteNumber(rawPeriod.month) ?? period.month,
       year: finiteNumber(rawPeriod.year) ?? period.year,
@@ -280,9 +334,9 @@ export const customersApi = {
     userId: string,
     params: { month?: number; year?: number } = {},
   ): Promise<CustomerLedger> {
-    const now = new Date();
-    const month = params.month ?? now.getMonth() + 1;
-    const year = params.year ?? now.getFullYear();
+    const currentYM = currentISTYearMonth();
+    const month = params.month ?? currentYM.month;
+    const year = params.year ?? currentYM.year;
     const res = await api.get<unknown>(`/api/payments/${userId}/ledger`, { month, year });
     const payload = unwrapData<unknown>(res);
     const obj = (payload && typeof payload === 'object' ? payload : {}) as RawRecord;
@@ -292,12 +346,12 @@ export const customersApi = {
         ? obj.ledger
         : [];
     const entries = rawEntries.map(toLedgerEntry);
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const { from: startDate, to: endDate } = getMonthBounds(year, month);
     const period = {
       month,
       year,
-      startDate: `${year}-${String(month).padStart(2, '0')}-01`,
-      endDate: `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`,
+      startDate,
+      endDate,
     };
     return { entries, summary: buildLedgerSummary(obj.summary, entries, period) };
   },

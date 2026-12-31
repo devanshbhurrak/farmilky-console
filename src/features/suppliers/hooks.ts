@@ -109,6 +109,7 @@ export function useRecordSupplierPayment() {
       queryClient.invalidateQueries({ queryKey: queryKeys.suppliers.all() });
       queryClient.invalidateQueries({ queryKey: queryKeys.suppliers.detail(variables.supplierId) });
       queryClient.invalidateQueries({ queryKey: [...queryKeys.suppliers.detail(variables.supplierId), 'collection-total'] });
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.suppliers.detail(variables.supplierId), 'passbook'] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });

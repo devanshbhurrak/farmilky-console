@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { formatCurrency, formatDate, getId } from '@/lib/utils';
+import { formatCurrency, formatDate, getId, todayLocal } from '@/lib/utils';
 import type { Customer, LedgerEntry } from '@/types/customer';
 import { useCustomerLedger, usePassbook, useReconcilePayment } from '../hooks';
 
@@ -24,15 +24,17 @@ export function PassbookDrawer({
   onVoidEntry,
 }: PassbookDrawerProps) {
   const [mode, setMode] = useState<'passbook' | 'ledger'>('passbook');
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(() => todayLocal().slice(0, 7));
 
   const userId = customer ? getId(customer) : '';
   const passbook = usePassbook(userId, Boolean(customer) && mode === 'passbook');
   const ledger = useCustomerLedger(userId, month, Boolean(customer) && mode === 'ledger');
   const reconcile = useReconcilePayment();
 
-  const activeData = mode === 'passbook' ? passbook.data : ledger.data;
-  const isLoading = mode === 'passbook' ? passbook.isLoading : ledger.isLoading;
+  const activeQuery = mode === 'passbook' ? passbook : ledger;
+  const activeData = activeQuery.data;
+  const isLoading = activeQuery.isLoading;
+  const isError = activeQuery.isError;
 
   return (
     <Sheet open={Boolean(customer)} onOpenChange={(open) => !open && onClose()}>
@@ -97,6 +99,13 @@ export function PassbookDrawer({
 
           {isLoading ? (
             <p className="py-8 text-center text-sm text-slate-500">Loading entries…</p>
+          ) : isError ? (
+            <div className="flex flex-col items-center gap-2 py-8 text-center">
+              <p className="text-sm text-rose-600">Unable to load transactions.</p>
+              <Button size="sm" variant="outline" onClick={() => void activeQuery.refetch()}>
+                Retry
+              </Button>
+            </div>
           ) : !activeData?.entries.length ? (
             <p className="py-8 text-center text-sm text-slate-500">No transactions found.</p>
           ) : (

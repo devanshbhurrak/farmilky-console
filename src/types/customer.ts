@@ -47,11 +47,47 @@ export interface CustomerListParams {
   sortOrder?: 'asc' | 'desc';
 }
 
+export interface LedgerEntryItem {
+  description: string;
+  productId?: string | null;
+  productName?: string | null;
+  variantLabel?: string | null;
+  quantity?: number | null;
+  unit?: string | null;
+  rate?: number | null;
+  amount: number;
+}
+
+export interface UnitQuantityTotal {
+  unit: string | null;
+  quantity: number;
+}
+
+export interface ProductQuantityTotal {
+  productId?: string | null;
+  productName: string;
+  variantLabel?: string | null;
+  unit: string | null;
+  quantity: number;
+  amount: number;
+}
+
+export interface CollectionMeta {
+  session?: string | null;
+  actualQty?: number | null;
+  unit?: string | null;
+  ratePerLiter?: number | null;
+  fatContent?: number | null;
+  snf?: number | null;
+  status?: string | null;
+}
+
 export interface LedgerEntry {
   id?: string;
   date: string;
   description: string;
   category?: string;
+  txnType?: string | null;
   type: 'debit' | 'credit';
   amount: number;
   transactionId?: string | null;
@@ -60,6 +96,8 @@ export interface LedgerEntry {
   isEditable?: boolean;
   referenceId?: string | null;
   paymentType?: string | null;
+  items?: LedgerEntryItem[];
+  collectionMeta?: CollectionMeta | null;
 }
 
 export interface LedgerSummary {
@@ -67,6 +105,10 @@ export interface LedgerSummary {
   credit: number;
   net: number;
   count: number;
+  deliveryCount?: number;
+  deliveryCharges?: number;
+  unitTotals?: UnitQuantityTotal[];
+  productTotals?: ProductQuantityTotal[];
   period: {
     month: number;
     year: number;

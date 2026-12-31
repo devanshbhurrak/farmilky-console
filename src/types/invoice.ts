@@ -13,21 +13,21 @@ export interface InvoiceLineItem {
   entryDate?: string;
   description: string;
   productName?: string | null;
-  quantity?: number;
+  quantity?: number | string | null;
   unit?: string | null;
-  amount: number;
+  amount: number | string;
   entryType?: 'credit' | 'debit' | string;
 }
 
 export interface InvoiceProductSummary {
   productName: string;
   variantLabel?: string | null;
-  totalQuantity: number;
+  totalQuantity: number | string;
   unit?: string | null;
-  avgRate?: number;
-  totalAmount: number;
-  paidAmount?: number;
-  outstandingAmount?: number;
+  avgRate?: number | string | null;
+  totalAmount: number | string;
+  paidAmount?: number | string | null;
+  outstandingAmount?: number | string | null;
   rateBreakdown?: string | null;
 }
 

@@ -29,7 +29,19 @@ import { Textarea } from '@/components/ui/textarea';
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { StatusBadge } from '@/components/data/status-badge';
 import { FormField, FormSection } from '@/components/form/form-field';
-import { formatCurrency, formatDate, getId, todayLocal, cn } from '@/lib/utils';
+import {
+  formatCurrency,
+  formatDate,
+  formatQuantity,
+  getErrorMessage,
+  getId,
+  getMonthBounds,
+  getMonthKeyIST,
+  normalizeUnit,
+  toISTDateStr,
+  todayLocal,
+  cn,
+} from '@/lib/utils';
 import {
   useCollectionTotal,
   useRecordSupplierAdjustment,
@@ -81,16 +93,7 @@ const ADJUSTMENT_DEFAULTS: AdjustmentValues = {
 };
 
 function getMonthKey(date: LedgerEntry['date']): string {
-  if (!date) return 'undated';
-
-  const rawDate = String(date);
-  const isoMatch = rawDate.match(/^(\d{4})-(\d{2})/);
-  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}`;
-
-  const parsedDate = new Date(rawDate);
-  if (Number.isNaN(parsedDate.getTime())) return 'undated';
-
-  return `${parsedDate.getFullYear()}-${String(parsedDate.getMonth() + 1).padStart(2, '0')}`;
+  return getMonthKeyIST(date);
 }
 
 function formatMonthLabel(monthKey: string): string {
@@ -101,26 +104,13 @@ function formatMonthLabel(monthKey: string): string {
   return new Intl.DateTimeFormat('en-IN', {
     month: 'long',
     year: 'numeric',
-  }).format(new Date(year, month - 1, 1));
-}
-
-function shiftMonth(monthKey: string, amount: number): string {
-  const [year, month] = monthKey.split('-').map(Number);
-  const shifted = new Date(year, month - 1 + amount, 1);
-  return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}`;
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, 1, 12, 0, 0)));
 }
 
 function getMonthDateRange(monthKey: string): { from: string; to: string } {
   const [year, month] = monthKey.split('-').map(Number);
-  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
-    return { from: '', to: '' };
-  }
-  const mm = String(month).padStart(2, '0');
-  const lastDay = new Date(year, month, 0).getDate();
-  return {
-    from: `${year}-${mm}-01`,
-    to: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`,
-  };
+  return getMonthBounds(year, month);
 }
 
 function InfoValue({
@@ -360,6 +350,8 @@ function AdjustmentSection({
 
 function TransactionRow({ entry }: { entry: LedgerEntry }) {
   const isCredit = entry.type === 'credit';
+  const itemLines = (entry.items ?? []).filter((item) => item.quantity != null && item.quantity > 0);
+  const meta = entry.collectionMeta;
 
   return (
     <div className="flex min-w-0 items-center gap-3 px-3 py-3 transition-colors hover:bg-slate-50/80 sm:px-4">
@@ -380,8 +372,32 @@ function TransactionRow({ entry }: { entry: LedgerEntry }) {
         <p className="break-words text-sm font-medium leading-5 text-slate-800">
           {entry.description || (isCredit ? 'Credit entry' : 'Debit entry')}
         </p>
+        {itemLines.length > 0 ? (
+          <ul className="mt-0.5 space-y-0.5 text-xs text-slate-600" aria-label="Collected items">
+            {itemLines.map((item, idx) => {
+              const name = item.productName || item.description || 'Milk';
+              const qtyLabel = formatQuantity(item.quantity, item.unit);
+              return (
+                <li key={`${name}-${idx}`} className="flex flex-wrap items-center gap-x-1.5">
+                  <span className="font-semibold text-slate-800">
+                    {qtyLabel ? `${name} — ${qtyLabel}` : name}
+                  </span>
+                  {item.variantLabel ? <span className="text-slate-400">({item.variantLabel})</span> : null}
+                  {item.rate != null && item.rate > 0 ? (
+                    <span className="text-[11px] text-slate-400">
+                      @ {formatCurrency(item.rate)}
+                      {normalizeUnit(item.unit) ? `/${normalizeUnit(item.unit)}` : ''}
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
           {entry.date ? <span>{formatDate(entry.date)}</span> : null}
+          {meta?.fatContent != null ? <span>Fat {meta.fatContent}%</span> : null}
+          {meta?.snf != null ? <span>SNF {meta.snf}%</span> : null}
           <Badge variant={isCredit ? 'success' : 'warning'} className="px-1.5 py-0 text-[10px]">
             {isCredit ? 'Credit' : 'Debit'}
           </Badge>
@@ -410,6 +426,25 @@ export default function SupplierDetailPage() {
   const [adjustmentOpen, setAdjustmentOpen] = React.useState(false);
   const [selectedMonth, setSelectedMonth] = React.useState(() => todayLocal().slice(0, 7));
   const [monthPickerOpen, setMonthPickerOpen] = React.useState(false);
+  const monthPickerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!monthPickerOpen) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (monthPickerRef.current && !monthPickerRef.current.contains(event.target as Node)) {
+        setMonthPickerOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMonthPickerOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [monthPickerOpen]);
 
   const [selectedYear, selectedMonthNumber] = selectedMonth.split('-').map(Number);
   const selectedMonthLabel = formatMonthLabel(selectedMonth);
@@ -417,7 +452,13 @@ export default function SupplierDetailPage() {
     () => getMonthDateRange(selectedMonth),
     [selectedMonth],
   );
-  const { data: passbook, isLoading: passbookLoading } = useSupplierPassbook(
+  const {
+    data: passbook,
+    isPending: passbookPending,
+    isError: passbookError,
+    error: passbookErrorValue,
+    refetch: refetchPassbook,
+  } = useSupplierPassbook(
     id,
     monthStart && monthEnd ? { startDate: monthStart, endDate: monthEnd } : undefined,
   );
@@ -436,12 +477,35 @@ export default function SupplierDetailPage() {
   const selectedMonthEntries = React.useMemo(
     () => (passbook ?? [])
       .filter((entry) => getMonthKey(entry.date) === selectedMonth)
-      .sort((a, b) => new Date(String(b.date)).getTime() - new Date(String(a.date)).getTime()),
+      .sort((a, b) => {
+        const dateA = toISTDateStr(a.date);
+        const dateB = toISTDateStr(b.date);
+        if (dateA && dateB && dateA !== dateB) return dateB.localeCompare(dateA);
+        if (dateA && !dateB) return -1;
+        if (!dateA && dateB) return 1;
+        return 0;
+      }),
     [passbook, selectedMonth],
   );
+  const passbookSummary = React.useMemo(() => {
+    let credit = 0;
+    let debit = 0;
+    for (const entry of selectedMonthEntries) {
+      if (entry.type === 'credit') credit += entry.amount;
+      else debit += entry.amount;
+    }
+    const roundMoney = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+    const credits = roundMoney(credit);
+    const debits = roundMoney(debit);
+    return {
+      credits,
+      debits,
+      net: roundMoney(credits - debits),
+    };
+  }, [selectedMonthEntries]);
   const availableYears = React.useMemo(() => {
     const years = new Set<number>();
-    const currentYear = new Date().getFullYear();
+    const currentYear = Number(todayLocal().slice(0, 4));
     for (let year = currentYear - 10; year <= currentYear + 2; year += 1) years.add(year);
     for (const entry of passbook ?? []) {
       const key = getMonthKey(entry.date);
@@ -453,13 +517,8 @@ export default function SupplierDetailPage() {
 
   function navigateMonth(offset: number) {
     const [year, month] = selectedMonth.split('-').map(Number);
-    const next = new Date(year, month - 1 + offset, 1);
-    setSelectedMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`);
-    setMonthPickerOpen(false);
-  }
-
-  function selectMonth(monthKey: string) {
-    setSelectedMonth(monthKey);
+    const next = new Date(Date.UTC(year, month - 1 + offset, 1, 12, 0, 0));
+    setSelectedMonth(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`);
     setMonthPickerOpen(false);
   }
 
@@ -693,8 +752,14 @@ export default function SupplierDetailPage() {
                     </button>
                   </span>
                 ) : (
-                  <span className="font-semibold tabular-nums text-slate-900">
-                    {Number(monthlyCollectionData?.aggregates?.totalLiters ?? 0).toFixed(2)} L
+                  <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-semibold tabular-nums text-slate-900">
+                      {formatQuantity(monthlyCollectionData?.aggregates?.totalLiters ?? 0, 'L')}
+                    </span>
+                    <span className="text-slate-300">·</span>
+                    <span className="font-semibold tabular-nums text-slate-900">
+                      {formatCurrency(Number(monthlyCollectionData?.aggregates?.totalAmount ?? 0))}
+                    </span>
                   </span>
                 )}
                 <span className="text-slate-400">· {selectedMonthLabel} · Confirmed collections</span>
@@ -713,7 +778,7 @@ export default function SupplierDetailPage() {
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </Button>
 
-              <div className="relative min-w-0 flex-1 sm:flex-none">
+              <div ref={monthPickerRef} className="relative min-w-0 flex-1 sm:flex-none">
                 <Button
                   type="button"
                   size="sm"
@@ -776,7 +841,7 @@ export default function SupplierDetailPage() {
           </div>
 
           <div className="p-3 sm:p-5">
-            {passbookLoading ? (
+            {passbookPending ? (
               <div className="flex flex-col gap-2">
                 {[0, 1, 2].map((item) => (
                   <div key={item} className="flex animate-pulse items-center gap-3 rounded-xl border border-slate-100 p-3">
@@ -789,6 +854,16 @@ export default function SupplierDetailPage() {
                   </div>
                 ))}
               </div>
+            ) : passbookError ? (
+              <div className="flex flex-col items-center px-4 py-9 text-center">
+                <p className="text-sm font-semibold text-rose-700">Unable to load transactions</p>
+                <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">
+                  {getErrorMessage(passbookErrorValue, 'Something went wrong while loading this month.')}
+                </p>
+                <Button type="button" size="sm" variant="outline" className="mt-3" onClick={() => void refetchPassbook()}>
+                  Retry
+                </Button>
+              </div>
             ) : selectedMonthEntries.length ? (
               <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white">
                 <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-3 py-2.5 sm:px-4">
@@ -798,6 +873,41 @@ export default function SupplierDetailPage() {
                   </div>
                   <Badge variant="secondary" className="text-[10px]">Selected month</Badge>
                 </div>
+                <dl className="grid grid-cols-3 divide-x divide-slate-100 border-b border-slate-100 bg-white">
+                  <div className="min-w-0 px-3 py-2.5 sm:px-4">
+                    <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                      <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
+                      Credits
+                    </dt>
+                    <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-emerald-700">
+                      {formatCurrency(passbookSummary.credits)}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 px-3 py-2.5 sm:px-4">
+                    <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                      <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
+                      Debits
+                    </dt>
+                    <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-amber-700">
+                      {formatCurrency(passbookSummary.debits)}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 px-3 py-2.5 sm:px-4">
+                    <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                      <span
+                        className={cn(
+                          'size-1.5 rounded-full',
+                          passbookSummary.net > 0 ? 'bg-amber-500' : passbookSummary.net < 0 ? 'bg-emerald-500' : 'bg-slate-300',
+                        )}
+                        aria-hidden
+                      />
+                      Net
+                    </dt>
+                    <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-slate-900">
+                      {formatCurrency(passbookSummary.net)}
+                    </dd>
+                  </div>
+                </dl>
                 <div className="divide-y divide-slate-100">
                   {selectedMonthEntries.map((entry, index) => (
                     <TransactionRow key={entry.id ?? `${String(entry.date)}-${index}`} entry={entry} />

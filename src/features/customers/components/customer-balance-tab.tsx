@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { FormField } from '@/components/form/form-field';
-import { formatCurrency } from '@/lib/utils';
+import { currentISTYearMonth, formatCurrency } from '@/lib/utils';
 import { useCustomer, useCustomerLedger } from '../hooks';
 import { Wallet, Pencil } from 'lucide-react';
 
@@ -29,24 +29,32 @@ export function CustomerBalanceTab({
   onCollect?: () => void;
   onAdjust?: () => void;
 }) {
-  const now = new Date();
-  const [innerMonth, setInnerMonth] = React.useState(now.getMonth() + 1);
-  const [innerYear, setInnerYear] = React.useState(now.getFullYear());
+  const currentYM = React.useMemo(() => currentISTYearMonth(), []);
+  const [innerMonth, setInnerMonth] = React.useState(currentYM.month);
+  const [innerYear, setInnerYear] = React.useState(currentYM.year);
   const month = monthProp ?? innerMonth;
   const year = yearProp ?? innerYear;
   const handleMonthChange = onMonthChange ?? setInnerMonth;
   const handleYearChange = onYearChange ?? setInnerYear;
   const { data: customer } = useCustomer(userId);
-  const { data: ledger } = useCustomerLedger(userId, { month, year });
+  const {
+    data: ledger,
+    isPending: ledgerPending,
+    isError: ledgerError,
+    refetch: refetchLedger,
+  } = useCustomerLedger(userId, { month, year });
 
   const debits = ledger?.summary.debit ?? 0;
   const credits = ledger?.summary.credit ?? 0;
   const net = ledger?.summary.net ?? debits - credits;
   const balance = Number(customer?.accountBalance ?? customer?.pendingAmount ?? net);
 
-  const yearOptions: number[] = [];
-  const currentYear = new Date().getFullYear();
-  for (let y = currentYear - 3; y <= currentYear + 1; y++) yearOptions.push(y);
+  const yearOptions = React.useMemo(() => {
+    const years = new Set<number>();
+    for (let y = currentYM.year - 10; y <= currentYM.year + 2; y += 1) years.add(y);
+    years.add(year);
+    return [...years].filter(Number.isFinite).sort((a, b) => b - a);
+  }, [currentYM.year, year]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -69,7 +77,8 @@ export function CustomerBalanceTab({
         <CardContent>
           <p className="text-3xl font-bold">{formatCurrency(balance)}</p>
           <p className="mt-1 text-sm text-white/80">
-            {MONTHS[month - 1]} {year} · net {formatCurrency(net)}
+            {MONTHS[month - 1]} {year} · net{' '}
+            {ledgerPending ? '…' : ledgerError ? 'unavailable' : formatCurrency(net)}
           </p>
         </CardContent>
       </Card>
@@ -95,32 +104,49 @@ export function CustomerBalanceTab({
         </FormField>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {ledgerError ? (
         <Card>
-          <CardHeader>
-            <CardTitle>Total debits</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xl font-semibold text-amber-700">{formatCurrency(debits)}</p>
+          <CardContent className="flex items-center justify-between gap-3 p-4 text-sm text-rose-700">
+            <span>Unable to load summary for {MONTHS[month - 1]} {year}.</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => void refetchLedger()}>
+              Retry
+            </Button>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Total credits</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xl font-semibold text-emerald-700">{formatCurrency(credits)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Net for month</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xl font-semibold text-slate-900">{formatCurrency(net)}</p>
-          </CardContent>
-        </Card>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle>Total debits</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xl font-semibold text-amber-700">
+                {ledgerPending ? 'Loading…' : formatCurrency(debits)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Total credits</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xl font-semibold text-emerald-700">
+                {ledgerPending ? 'Loading…' : formatCurrency(credits)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Net for month</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xl font-semibold text-slate-900">
+                {ledgerPending ? 'Loading…' : formatCurrency(net)}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

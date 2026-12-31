@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { cn, formatCurrency, formatDate } from '@/lib/utils';
+import { cn, formatCurrency, formatDate, formatNumber } from '@/lib/utils';
 import type { Invoice, InvoiceLineItem } from '@/types/invoice';
 
 function formatLineDescription(item: InvoiceLineItem): string {
@@ -106,10 +106,12 @@ export function InvoiceLineItems({ invoice }: { invoice: Invoice }) {
                         ) : null}
                       </td>
                       <td className="px-4 py-2.5 tabular-nums text-slate-700">
-                        {p.totalQuantity} {p.unit ?? ''}
+                        {formatNumber(p.totalQuantity, 3)} {p.unit ?? ''}
                       </td>
                       <td className="px-4 py-2.5 tabular-nums text-slate-600">
-                        {typeof p.avgRate === 'number' ? formatCurrency(p.avgRate) : '—'}
+                        {p.avgRate != null && p.avgRate !== '' && Number.isFinite(Number(p.avgRate))
+                          ? formatCurrency(Number(p.avgRate))
+                          : '—'}
                       </td>
                       <td className="px-4 py-2.5 text-right font-medium tabular-nums text-slate-900">
                         {formatCurrency(p.totalAmount)}
@@ -190,7 +192,7 @@ export function InvoiceLineItems({ invoice }: { invoice: Invoice }) {
                           ) : null}
                         </td>
                         <td className="px-4 py-2 tabular-nums text-slate-600">
-                          {item.quantity != null ? `${item.quantity} ${item.unit ?? ''}` : '—'}
+                          {item.quantity != null ? `${formatNumber(item.quantity, 3)} ${item.unit ?? ''}`.trim() : '—'}
                         </td>
                         <td
                           className={cn(
