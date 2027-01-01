@@ -39,7 +39,7 @@ export interface UpdateCollectionInput {
   ratePerLiter?: number;
   fatContent?: number | null;
   snf?: number | null;
-  notes?: string | null;
+  notes?: string;
 }
 
 export interface BulkConfirmInput {

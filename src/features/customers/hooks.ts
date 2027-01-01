@@ -2,6 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { toast } from 'sonner';
 import { customersApi } from './api';
 import type { RecordAdjustmentInput, RecordPaymentInput } from './api';
+import { paymentsApi } from '@/features/payments/api';
+import type { UpdatePaymentInput } from '@/features/payments/api';
 import { queryKeys } from '@/lib/query-keys';
 import { getErrorMessage } from '@/lib/utils';
 import type { CustomerListParams } from '@/types/customer';
@@ -128,6 +130,53 @@ export function useRecordAdjustment() {
       queryClient.invalidateQueries({ queryKey: queryKeys.payments.passbook(variables.userId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.payments.ledger(variables.userId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(variables.userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all() });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+}
+
+export function useUpdateCustomerPayment(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdatePaymentInput }) =>
+      paymentsApi.updatePayment(id, data),
+    onSuccess: () => {
+      toast.success('Payment updated');
+      queryClient.invalidateQueries({ queryKey: queryKeys.payments.passbook(userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.payments.ledger(userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all() });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+}
+
+export function useDeleteCustomerPayment(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, voidReason }: { id: string; voidReason: string }) =>
+      paymentsApi.deletePayment(id, { void_reason: voidReason }),
+    onSuccess: () => {
+      toast.success('Payment voided');
+      queryClient.invalidateQueries({ queryKey: queryKeys.payments.passbook(userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.payments.ledger(userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all() });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+}
+
+export function useReconcileCustomerPayment(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => paymentsApi.reconcilePayment(id),
+    onSuccess: () => {
+      toast.success('Payment reconciled');
+      queryClient.invalidateQueries({ queryKey: queryKeys.payments.passbook(userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.payments.ledger(userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(userId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.customers.all() });
     },
     onError: (err) => toast.error(getErrorMessage(err)),

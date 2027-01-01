@@ -137,12 +137,28 @@ function toPassbookEntry(raw: unknown, index: number): LedgerEntry {
   return {
     id: getId(raw) || `supplier-ledger-${index}`,
     date: String(o.effectiveDate ?? o.date ?? o.createdAt ?? new Date().toISOString()),
-    description: String(o.description ?? o.notes ?? o.category ?? 'Entry'),
-    category: o.category !== undefined ? String(o.category) : undefined,
+    description: String(o.description ?? o.notes ?? o.category ?? o.txnCategory ?? 'Entry'),
+    category:
+      typeof o.category === 'string' && o.category.trim()
+        ? o.category
+        : typeof o.txnCategory === 'string' && o.txnCategory.trim()
+          ? o.txnCategory
+          : undefined,
     txnType: typeof o.txnType === 'string' ? o.txnType : null,
     type: rawType.includes('credit') ? 'credit' : 'debit',
     amount: Math.abs(Number.isNaN(amount) ? 0 : amount),
-    transactionId: ((o.transactionId as string | null | undefined) ?? (o.transactionRef as string | null | undefined)) ?? null,
+    transactionId:
+      (o.paymentRef as string | null | undefined) ??
+      (o.transactionId as string | null | undefined) ??
+      (o.transactionRef as string | null | undefined) ??
+      null,
+    referenceId: typeof o.referenceId === 'string' ? o.referenceId : null,
+    paymentType:
+      (o.paymentMethod as string | null | undefined) ??
+      (o.paymentType as string | null | undefined) ??
+      null,
+    status: typeof o.status === 'string' ? o.status : null,
+    reconciled: Boolean(o.reconciled),
     notes: (o.notes as string | null | undefined) ?? null,
     items,
     collectionMeta,
@@ -309,6 +325,13 @@ export const suppliersApi = {
       category: data.category ?? 'other',
       effectiveDate: data.date || undefined,
       description: data.description || data.category || 'Adjustment',
+    });
+    return unwrapData<unknown>(res);
+  },
+
+  async deleteAdjustment(id: string, adjId: string, voidReason: string): Promise<unknown> {
+    const res = await api.delete<unknown>(`/api/suppliers/${id}/adjustments/${adjId}`, {
+      void_reason: voidReason,
     });
     return unwrapData<unknown>(res);
   },

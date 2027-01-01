@@ -46,6 +46,7 @@ export function useUpdateCollection() {
     mutationFn: ({ id, data }: { id: string; data: UpdateCollectionInput }) => milkApi.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.milkCollections.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.suppliers.all() });
       toast.success('Collection updated');
     },
     onError: (err) => toast.error(getErrorMessage(err)),

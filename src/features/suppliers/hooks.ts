@@ -130,3 +130,19 @@ export function useRecordSupplierAdjustment() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 }
+
+export function useDeleteSupplierAdjustment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ supplierId, adjId, voidReason }: { supplierId: string; adjId: string; voidReason: string }) =>
+      suppliersApi.deleteAdjustment(supplierId, adjId, voidReason),
+    onSuccess: (_data, variables) => {
+      toast.success('Adjustment voided');
+      queryClient.invalidateQueries({ queryKey: queryKeys.suppliers.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.suppliers.detail(variables.supplierId) });
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.suppliers.detail(variables.supplierId), 'collection-total'] });
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.suppliers.detail(variables.supplierId), 'passbook'] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+}

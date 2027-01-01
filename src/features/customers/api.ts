@@ -119,6 +119,8 @@ export function toLedgerEntry(raw: unknown, index: number): LedgerEntry {
     isEditable: txnType === 'payment' && o.status !== 'voided' && o.status !== 'deleted',
     referenceId: stringOrNull(o.referenceId),
     paymentType: stringOrNull(o.paymentMethod) ?? stringOrNull(o.paymentType),
+    status: stringOrNull(o.status),
+    reconciled: Boolean(o.reconciled),
     items,
   };
 }

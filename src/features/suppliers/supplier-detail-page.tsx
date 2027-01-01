@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Clock,
   CreditCard,
+  ExternalLink,
   MapPin,
   Pencil,
   Phone,
@@ -52,6 +53,7 @@ import {
 } from './hooks';
 import { useSupplierMonthlyCollectionTotal } from '@/features/milk-collections/hooks';
 import { SupplierForm } from './components/supplier-form';
+import { SupplierTransactionSheet } from './components/supplier-transaction-sheet';
 import type { SupplierInput } from './schemas';
 import type { LedgerEntry } from '@/types/customer';
 
@@ -75,6 +77,12 @@ const adjustmentSchema = z.object({
 type PaymentValues = z.infer<typeof paymentSchema>;
 type AdjustmentValues = z.infer<typeof adjustmentSchema>;
 
+function yesterdayLocal(): string {
+  const [y, m, d] = todayLocal().split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d - 1, 12, 0, 0));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
 const PAYMENT_DEFAULTS: PaymentValues = {
   amount: 0,
   fromDate: '',
@@ -83,6 +91,15 @@ const PAYMENT_DEFAULTS: PaymentValues = {
   transactionRef: '',
   notes: '',
 };
+
+type TxnFilter = 'all' | 'milk_collection' | 'supplier_payment' | 'supplier_adjustment';
+
+const TXN_FILTERS: { key: TxnFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'milk_collection', label: 'Collections' },
+  { key: 'supplier_payment', label: 'Payments' },
+  { key: 'supplier_adjustment', label: 'Adjustments' },
+];
 
 const ADJUSTMENT_DEFAULTS: AdjustmentValues = {
   type: 'credit',
@@ -157,19 +174,32 @@ function RecordPaymentSection({
   supplierId: string;
   onSuccess: () => void;
 }) {
+  const defaultToDate = React.useMemo(() => yesterdayLocal(), []);
   const form = useForm<PaymentValues>({
     resolver: zodResolver(paymentSchema) as unknown as Resolver<PaymentValues>,
-    defaultValues: PAYMENT_DEFAULTS,
+    defaultValues: { ...PAYMENT_DEFAULTS, toDate: defaultToDate },
   });
 
   const fromDate = form.watch('fromDate');
   const toDate = form.watch('toDate');
+  const enteredAmount = form.watch('amount');
+  const invalidDateRange = Boolean(fromDate && toDate && fromDate > toDate);
   const { data: collectionTotal, isLoading: totalLoading } = useCollectionTotal(
     supplierId,
     fromDate && fromDate !== '' ? fromDate : undefined,
     toDate && toDate !== '' ? toDate : undefined,
+    !invalidDateRange,
   );
   const mutation = useRecordSupplierPayment();
+
+  const expectedTotal = collectionTotal?.grandTotal ?? 0;
+  const numericAmount = Number(enteredAmount);
+  const hasDiff =
+    Boolean(collectionTotal) &&
+    Number.isFinite(numericAmount) &&
+    numericAmount > 0 &&
+    Math.abs(numericAmount - expectedTotal) > 0.01;
+  const diff = hasDiff ? numericAmount - expectedTotal : 0;
 
   return (
     <FormSection title="Payment details" description="Record a payout against the supplier's milk collection.">
@@ -184,7 +214,7 @@ function RecordPaymentSection({
             },
             {
               onSuccess: () => {
-                form.reset(PAYMENT_DEFAULTS);
+                form.reset({ ...PAYMENT_DEFAULTS, toDate: yesterdayLocal() });
                 onSuccess();
               },
             },
@@ -196,35 +226,78 @@ function RecordPaymentSection({
           <FormField label="From date">
             <Input type="date" max={todayLocal()} {...form.register('fromDate')} />
           </FormField>
-          <FormField label="To date">
+          <FormField label="To date" error={invalidDateRange ? 'To date must be on or after from date' : undefined}>
             <Input type="date" max={todayLocal()} {...form.register('toDate')} />
           </FormField>
         </div>
 
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-500">
-              Collection total{fromDate || toDate ? ' · selected period' : ''}
-            </p>
-            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
-              {totalLoading ? 'Calculating…' : formatCurrency(collectionTotal?.grandTotal ?? 0)}
-            </p>
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-500">
+                Expected payout{fromDate || toDate ? ' · selected period' : ''}
+              </p>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">
+                {totalLoading ? 'Calculating…' : formatCurrency(expectedTotal)}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-10 w-full sm:w-auto"
+              disabled={totalLoading || !expectedTotal}
+              onClick={() =>
+                form.setValue('amount', expectedTotal, {
+                  shouldValidate: true,
+                  shouldDirty: true,
+                })
+              }
+            >
+              Use expected total
+            </Button>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="min-h-10 w-full sm:w-auto"
-            disabled={totalLoading || !collectionTotal?.grandTotal}
-            onClick={() =>
-              form.setValue('amount', collectionTotal?.grandTotal ?? 0, {
-                shouldValidate: true,
-                shouldDirty: true,
-              })
-            }
-          >
-            Use collection total
-          </Button>
+          {!totalLoading && collectionTotal ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-200/70 pt-2 text-[11px] text-slate-600">
+              <span>
+                Collections:{' '}
+                <strong className="font-semibold tabular-nums text-slate-800">
+                  {formatCurrency(collectionTotal.collectionTotal)}
+                </strong>{' '}
+                ({collectionTotal.collectionCount}{' '}
+                {collectionTotal.collectionCount === 1 ? 'entry' : 'entries'})
+              </span>
+              {collectionTotal.adjustmentCount > 0 ? (
+                <>
+                  <span className="text-slate-300">·</span>
+                  <span>
+                    Adjustments:{' '}
+                    <strong className="font-semibold tabular-nums text-slate-800">
+                      {collectionTotal.adjustmentNet >= 0 ? '+' : ''}
+                      {formatCurrency(collectionTotal.adjustmentNet)}
+                    </strong>{' '}
+                    ({collectionTotal.adjustmentCount}{' '}
+                    {collectionTotal.adjustmentCount === 1 ? 'entry' : 'entries'})
+                  </span>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          {hasDiff ? (
+            <p className="rounded-lg border border-amber-200/80 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
+              {diff < 0 ? (
+                <>
+                  <strong className="font-semibold tabular-nums">{formatCurrency(Math.abs(diff))}</strong>{' '}
+                  less than expected — the remaining collection balance will stay unpaid for future settlement.
+                </>
+              ) : (
+                <>
+                  <strong className="font-semibold tabular-nums">{formatCurrency(Math.abs(diff))}</strong>{' '}
+                  more than expected — the excess amount will be recorded as a supplier advance.
+                </>
+              )}
+            </p>
+          ) : null}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -348,13 +421,23 @@ function AdjustmentSection({
   );
 }
 
-function TransactionRow({ entry }: { entry: LedgerEntry }) {
+function TransactionRow({
+  entry,
+  onSelect,
+}: {
+  entry: LedgerEntry;
+  onSelect: (entry: LedgerEntry) => void;
+}) {
   const isCredit = entry.type === 'credit';
   const itemLines = (entry.items ?? []).filter((item) => item.quantity != null && item.quantity > 0);
   const meta = entry.collectionMeta;
 
   return (
-    <div className="flex min-w-0 items-center gap-3 px-3 py-3 transition-colors hover:bg-slate-50/80 sm:px-4">
+    <button
+      type="button"
+      onClick={() => onSelect(entry)}
+      className="flex w-full min-w-0 items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-slate-50/80 focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none focus-visible:ring-inset sm:px-4"
+    >
       <span
         className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-xl',
@@ -404,15 +487,18 @@ function TransactionRow({ entry }: { entry: LedgerEntry }) {
         </div>
       </div>
 
-      <p
-        className={cn(
-          'shrink-0 pl-2 text-right text-sm font-semibold tabular-nums sm:text-base',
-          isCredit ? 'text-emerald-700' : 'text-slate-800',
-        )}
-      >
-        {isCredit ? '+' : '−'} {formatCurrency(entry.amount)}
-      </p>
-    </div>
+      <div className="flex shrink-0 items-center gap-1.5 pl-2">
+        <p
+          className={cn(
+            'text-right text-sm font-semibold tabular-nums sm:text-base',
+            isCredit ? 'text-emerald-700' : 'text-slate-800',
+          )}
+        >
+          {isCredit ? '+' : '−'} {formatCurrency(entry.amount)}
+        </p>
+        <ChevronRight className="size-4 text-slate-300" aria-hidden="true" />
+      </div>
+    </button>
   );
 }
 
@@ -424,6 +510,8 @@ export default function SupplierDetailPage() {
   const [editOpen, setEditOpen] = React.useState(false);
   const [paymentOpen, setPaymentOpen] = React.useState(false);
   const [adjustmentOpen, setAdjustmentOpen] = React.useState(false);
+  const [selectedTxn, setSelectedTxn] = React.useState<LedgerEntry | null>(null);
+  const [txnFilter, setTxnFilter] = React.useState<TxnFilter>('all');
   const [selectedMonth, setSelectedMonth] = React.useState(() => todayLocal().slice(0, 7));
   const [monthPickerOpen, setMonthPickerOpen] = React.useState(false);
   const monthPickerRef = React.useRef<HTMLDivElement>(null);
@@ -486,6 +574,27 @@ export default function SupplierDetailPage() {
         return 0;
       }),
     [passbook, selectedMonth],
+  );
+  const filterCounts = React.useMemo(() => {
+    const counts: Record<TxnFilter, number> = {
+      all: selectedMonthEntries.length,
+      milk_collection: 0,
+      supplier_payment: 0,
+      supplier_adjustment: 0,
+    };
+    for (const entry of selectedMonthEntries) {
+      if (entry.txnType === 'milk_collection') counts.milk_collection += 1;
+      else if (entry.txnType === 'supplier_payment') counts.supplier_payment += 1;
+      else if (entry.txnType === 'supplier_adjustment') counts.supplier_adjustment += 1;
+    }
+    return counts;
+  }, [selectedMonthEntries]);
+  const filteredEntries = React.useMemo(
+    () =>
+      txnFilter === 'all'
+        ? selectedMonthEntries
+        : selectedMonthEntries.filter((entry) => entry.txnType === txnFilter),
+    [selectedMonthEntries, txnFilter],
   );
   const passbookSummary = React.useMemo(() => {
     let credit = 0;
@@ -764,6 +873,13 @@ export default function SupplierDetailPage() {
                 )}
                 <span className="text-slate-400">· {selectedMonthLabel} · Confirmed collections</span>
               </div>
+              <Link
+                to="/milk-collections"
+                className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary-600 hover:underline"
+              >
+                Open daily milk collections
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </Link>
             </div>
 
             <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
@@ -908,11 +1024,45 @@ export default function SupplierDetailPage() {
                     </dd>
                   </div>
                 </dl>
-                <div className="divide-y divide-slate-100">
-                  {selectedMonthEntries.map((entry, index) => (
-                    <TransactionRow key={entry.id ?? `${String(entry.date)}-${index}`} entry={entry} />
-                  ))}
+                <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 bg-slate-50/40 px-3 py-2 sm:px-4" role="group" aria-label="Filter transactions by type">
+                  {TXN_FILTERS.map((filter) => {
+                    const active = txnFilter === filter.key;
+                    const count = filterCounts[filter.key];
+                    return (
+                      <button
+                        key={filter.key}
+                        type="button"
+                        onClick={() => setTxnFilter(filter.key)}
+                        aria-pressed={active}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none',
+                          active
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+                        )}
+                      >
+                        <span>{filter.label}</span>
+                        <span className={cn('tabular-nums', active ? 'text-slate-300' : 'text-slate-400')}>{count}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+                {filteredEntries.length ? (
+                  <div className="divide-y divide-slate-100">
+                    {filteredEntries.map((entry, index) => (
+                      <TransactionRow
+                        key={entry.id ?? `${String(entry.date)}-${index}`}
+                        entry={entry}
+                        onSelect={setSelectedTxn}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="px-4 py-8 text-center">
+                    <p className="text-sm font-medium text-slate-700">No matching transactions</p>
+                    <p className="mt-1 text-xs text-slate-500">Try switching back to All to see every entry for {selectedMonthLabel}.</p>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="flex flex-col items-center px-4 py-9 text-center">
@@ -987,6 +1137,15 @@ export default function SupplierDetailPage() {
           </SheetBody>
         </SheetContent>
       </Sheet>
+
+      <SupplierTransactionSheet
+        supplierId={supplierId}
+        entry={selectedTxn}
+        open={Boolean(selectedTxn)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTxn(null);
+        }}
+      />
     </div>
   );
 }

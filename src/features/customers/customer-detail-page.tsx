@@ -354,10 +354,9 @@ export default function CustomerDetailPage() {
             <div className="flex flex-wrap items-center gap-1.5 pr-10">
               <h2 className="text-lg font-bold text-slate-900 sm:text-xl">{customer.name}</h2>
               <StatusBadge status={customer.isActive ? 'active' : 'inactive'} />
-              {/* Dues — hidden on mobile so the compact card stays uncluttered */}
               <Badge
                 variant={balance > 0 ? 'warning' : balance < 0 ? 'info' : 'success'}
-                className="hidden sm:inline-flex"
+                className="text-[11px] sm:text-xs"
               >
                 {balance > 0
                   ? `Due ${formatCurrency(balance)}`
@@ -556,7 +555,16 @@ export default function CustomerDetailPage() {
 
       <SubscribeDialog userId={getId(customer)} open={subscribeOpen} onOpenChange={setSubscribeOpen} />
       <QuickOrderDialog userId={getId(customer)} open={orderOpen} onOpenChange={setOrderOpen} />
-      <CollectPaymentDialog userId={getId(customer)} open={collectOpen} onOpenChange={setCollectOpen} />
+      <CollectPaymentDialog
+        userId={getId(customer)}
+        open={collectOpen}
+        onOpenChange={setCollectOpen}
+        balance={balance}
+        customerName={customer.name}
+        customerPhone={customer.phone}
+        month={month}
+        year={year}
+      />
       <AdjustBalanceDialog userId={getId(customer)} open={adjustOpen} onOpenChange={setAdjustOpen} />
 
       <ConfirmDialog

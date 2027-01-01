@@ -96,6 +96,8 @@ export interface LedgerEntry {
   isEditable?: boolean;
   referenceId?: string | null;
   paymentType?: string | null;
+  status?: string | null;
+  reconciled?: boolean;
   items?: LedgerEntryItem[];
   collectionMeta?: CollectionMeta | null;
 }

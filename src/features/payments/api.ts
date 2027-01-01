@@ -28,8 +28,10 @@ export interface UpdatePaymentInput {
   amount?: number;
   date?: string;
   receivedDate?: string;
+  paymentMethod?: string;
   transactionId?: string;
   notes?: string;
+  void_reason?: string;
 }
 
 export interface RecordAdjustmentInput {
@@ -115,8 +117,8 @@ export const paymentsApi = {
       notes: data.notes,
     }),
 
-  deletePayment: (id: string) =>
-    api.delete<{ success: boolean }>(`/api/payments/admin/${id}`),
+  deletePayment: (id: string, body?: { void_reason?: string }) =>
+    api.delete<{ success: boolean }>(`/api/payments/admin/${id}`, body),
 
   updatePayment: (id: string, data: UpdatePaymentInput) =>
     api.put<{ success: boolean; data: unknown }>(`/api/payments/admin/${id}`, data),

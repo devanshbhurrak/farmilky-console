@@ -1,8 +1,11 @@
+import * as React from 'react';
 import { useForm } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, MessageCircle, QrCode } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -12,6 +15,7 @@ import type { Column } from '@/components/data/data-table';
 import { FormField } from '@/components/form/form-field';
 import { cn, currentISTYearMonth, formatCurrency, formatDate, formatQuantity, getErrorMessage, getId, titleCase, todayLocal } from '@/lib/utils';
 import { useCustomerLedger, useRecordAdjustment, useRecordPayment } from '../hooks';
+import { CustomerLedgerDetailSheet } from './customer-ledger-detail-sheet';
 import type { LedgerEntry, LedgerEntryItem, LedgerSummary } from '@/types/customer';
 
 const collectSchema = z.object({
@@ -36,16 +40,62 @@ export function CollectPaymentDialog({
   userId,
   open,
   onOpenChange,
+  balance = 0,
+  customerName,
+  customerPhone,
+  month,
+  year,
 }: {
   userId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  balance?: number;
+  customerName?: string;
+  customerPhone?: string | null;
+  month?: number;
+  year?: number;
 }) {
   const record = useRecordPayment();
+  const currentYM = React.useMemo(() => currentISTYearMonth(), []);
+  const selectedMonth = month ?? currentYM.month;
+  const selectedYear = year ?? currentYM.year;
+  const [showQr, setShowQr] = React.useState(false);
+
+  const { data: ledger } = useCustomerLedger(open ? userId : undefined, {
+    month: selectedMonth,
+    year: selectedYear,
+  });
+
   const form = useForm<CollectValues>({
     resolver: zodResolver(collectSchema) as unknown as Resolver<CollectValues>,
     defaultValues: { amount: undefined as unknown as number, date: todayLocal(), paymentMethod: 'cash', transactionId: '', notes: '' },
   });
+
+  React.useEffect(() => {
+    if (open) {
+      setShowQr(false);
+      form.reset({
+        amount: balance > 0 ? balance : (undefined as unknown as number),
+        date: todayLocal(),
+        paymentMethod: 'cash',
+        transactionId: '',
+        notes: '',
+      });
+    }
+  }, [open, balance, form]);
+
+  const watchedAmount = Number(form.watch('amount')) || 0;
+  const upiId = (import.meta.env.VITE_UPI_ID as string | undefined) || '';
+  const upiName = (import.meta.env.VITE_UPI_NAME as string | undefined) || 'Farmilky';
+  const upiUri =
+    upiId && watchedAmount > 0
+      ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${watchedAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Farmilky Payment')}`
+      : null;
+  const waText = `Hi ${customerName || ''},\nYour outstanding balance is ₹${watchedAmount.toFixed(2)}. Please pay at the earliest.${upiId ? `\nPay to UPI: ${upiId}` : ''}`;
+  const cleanPhone = (customerPhone || '').replace(/\D/g, '');
+  const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(waText)}` : null;
+
+  const productTotals = ledger?.summary.productTotals ?? [];
 
   async function submit(values: CollectValues) {
     await record.mutateAsync({
@@ -57,6 +107,7 @@ export function CollectPaymentDialog({
       notes: values.notes || undefined,
     });
     form.reset({ amount: undefined as unknown as number, date: todayLocal(), paymentMethod: 'cash', transactionId: '', notes: '' });
+    setShowQr(false);
     onOpenChange(false);
   }
 
@@ -68,9 +119,88 @@ export function CollectPaymentDialog({
         </DialogHeader>
         <form onSubmit={form.handleSubmit(submit)} className="flex flex-col">
           <DialogBody className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    {balance > 0 ? 'Current due' : balance < 0 ? 'Advance balance' : 'Account status'}
+                  </p>
+                  <p
+                    className={cn(
+                      'text-lg font-bold tabular-nums',
+                      balance > 0 ? 'text-amber-700' : balance < 0 ? 'text-sky-700' : 'text-emerald-700',
+                    )}
+                  >
+                    {balance === 0 ? 'Settled' : formatCurrency(Math.abs(balance))}
+                  </p>
+                </div>
+                {balance > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => form.setValue('amount', balance, { shouldValidate: true, shouldDirty: true })}
+                  >
+                    Use full due
+                  </Button>
+                ) : null}
+              </div>
+              {productTotals.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5 border-t border-slate-200/70 pt-2" aria-label="Selected month delivered summary">
+                  {productTotals.map((pt, idx) => (
+                    <span
+                      key={`${pt.productId ?? pt.productName}-${idx}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                    >
+                      <span className="font-medium">{pt.productName}</span>
+                      <span className="text-slate-400">—</span>
+                      <span className="font-semibold tabular-nums">{formatQuantity(pt.quantity, pt.unit)}</span>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
             <FormField label="Amount" required error={form.formState.errors.amount?.message}>
-              <Input type="number" min={1} placeholder="₹ Amount received" {...form.register('amount')} />
+              <Input type="number" min={1} step="0.01" inputMode="decimal" placeholder="₹ Amount received" {...form.register('amount')} />
             </FormField>
+
+            {upiUri ? (
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={showQr ? 'secondary' : 'outline'}
+                  className="w-fit gap-1.5"
+                  onClick={() => setShowQr((v) => !v)}
+                >
+                  <QrCode className="size-4" aria-hidden />
+                  {showQr ? 'Hide UPI QR' : 'Show UPI QR'}
+                </Button>
+                {showQr ? (
+                  <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center">
+                    <QRCodeSVG value={upiUri} size={176} includeMargin />
+                    <div className="text-xs text-slate-600">
+                      <p className="font-semibold text-slate-900">{upiName}</p>
+                      <p>{upiId}</p>
+                      <p className="mt-0.5 text-sm font-bold text-slate-900">{formatCurrency(watchedAmount)}</p>
+                    </div>
+                    {waUrl ? (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700"
+                      >
+                        <MessageCircle className="size-3.5" aria-hidden />
+                        Share on WhatsApp
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             <FormField label="Date" required error={form.formState.errors.date?.message}>
               <Input type="date" {...form.register('date')} />
             </FormField>
@@ -348,7 +478,7 @@ function LedgerSummaryBar({
   );
 }
 
-function LedgerCard({ entry }: { entry: LedgerEntry }) {
+function LedgerCard({ entry, onSelect }: { entry: LedgerEntry; onSelect: (entry: LedgerEntry) => void }) {
   const isDebit = entry.type === 'debit';
   const method = paymentMethodLabel(entry.paymentType);
   const meta = [formatDate(entry.date), entry.category ? titleCase(entry.category) : null, method].filter(
@@ -356,7 +486,11 @@ function LedgerCard({ entry }: { entry: LedgerEntry }) {
   );
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+    <button
+      type="button"
+      onClick={() => onSelect(entry)}
+      className="w-full rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-colors hover:bg-slate-50/80 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none"
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 gap-2.5">
           <span
@@ -372,6 +506,11 @@ function LedgerCard({ entry }: { entry: LedgerEntry }) {
             <p className="truncate text-sm font-semibold text-slate-900">{entry.description}</p>
             <TransactionItemsList items={entry.items} />
             <p className="mt-0.5 truncate text-[11px] text-slate-500">{meta.join(' · ')}</p>
+            {entry.txnType === 'payment' && entry.reconciled ? (
+              <Badge variant="info" className="mt-1 px-1.5 py-0 text-[10px]">
+                Reconciled
+              </Badge>
+            ) : null}
             {entry.transactionId ? (
               <p className="mt-0.5 truncate text-[11px] text-slate-400">Ref: {entry.transactionId}</p>
             ) : null}
@@ -380,22 +519,25 @@ function LedgerCard({ entry }: { entry: LedgerEntry }) {
             ) : null}
           </div>
         </div>
-        <div className="shrink-0 text-right">
-          <p
-            className={cn(
-              'text-sm font-bold tabular-nums whitespace-nowrap',
-              isDebit ? 'text-amber-700' : 'text-emerald-700',
-            )}
-          >
-            {isDebit ? '+' : '−'}
-            {formatCurrency(entry.amount)}
-          </p>
-          <p className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">
-            {isDebit ? 'Charge' : 'Payment'}
-          </p>
+        <div className="flex shrink-0 items-center gap-1 text-right">
+          <div>
+            <p
+              className={cn(
+                'text-sm font-bold tabular-nums whitespace-nowrap',
+                isDebit ? 'text-amber-700' : 'text-emerald-700',
+              )}
+            >
+              {isDebit ? '+' : '−'}
+              {formatCurrency(entry.amount)}
+            </p>
+            <p className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">
+              {isDebit ? 'Charge' : 'Payment'}
+            </p>
+          </div>
+          <ChevronRight className="size-4 text-slate-300" aria-hidden />
         </div>
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -408,6 +550,7 @@ export function CustomerPaymentsTab({
   month?: number;
   year?: number;
 }) {
+  const [selectedEntry, setSelectedEntry] = React.useState<LedgerEntry | null>(null);
   const currentYM = currentISTYearMonth();
   const selectedMonth = month ?? currentYM.month;
   const selectedYear = year ?? currentYM.year;
@@ -429,12 +572,23 @@ export function CustomerPaymentsTab({
           .filter(Boolean)
           .join(' · ');
         return (
-          <div>
-            <p className="font-medium text-slate-800">{e.description}</p>
+          <button
+            type="button"
+            onClick={() => setSelectedEntry(e)}
+            className="w-full text-left hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="font-medium text-slate-800 hover:text-primary-700">{e.description}</p>
+              {e.txnType === 'payment' && e.reconciled ? (
+                <Badge variant="info" className="px-1.5 py-0 text-[10px]">
+                  Reconciled
+                </Badge>
+              ) : null}
+            </div>
             <TransactionItemsList items={e.items} />
             {meta ? <p className="text-xs text-slate-500">{meta}</p> : null}
             {e.transactionId ? <p className="text-xs text-slate-400">Ref: {e.transactionId}</p> : null}
-          </div>
+          </button>
         );
       },
     },
@@ -458,6 +612,20 @@ export function CustomerPaymentsTab({
           <span className="text-slate-300">—</span>
         ),
     },
+    {
+      header: '',
+      className: 'w-10 text-right',
+      cell: (e) => (
+        <button
+          type="button"
+          onClick={() => setSelectedEntry(e)}
+          aria-label={`View details for ${e.description}`}
+          className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none"
+        >
+          <ChevronRight className="size-4" aria-hidden />
+        </button>
+      ),
+    },
   ];
 
   return (
@@ -477,7 +645,15 @@ export function CustomerPaymentsTab({
         onRetry={() => refetch()}
         emptyTitle="No ledger entries"
         emptyMessage="Payments and charges for this month will appear here."
-        renderCard={(entry) => <LedgerCard entry={entry} />}
+        renderCard={(entry) => <LedgerCard entry={entry} onSelect={setSelectedEntry} />}
+      />
+      <CustomerLedgerDetailSheet
+        userId={userId}
+        entry={selectedEntry}
+        open={Boolean(selectedEntry)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedEntry(null);
+        }}
       />
     </div>
   );
